@@ -1,0 +1,142 @@
+{
+  "scenario": "InvoiceHub deterministic contract/reconciliation replay",
+  "scenario_type": "automated integration demonstration",
+  "agent_benchmark": false,
+  "started_at_utc": "2026-12-12T17:16:20.382678+00:00",
+  "toolchain": {
+    "python": "3.9.6",
+    "git": "git version 2.54.0 (Apple Git-157)",
+    "docware_checker": "1.5.0"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "fee_rate_bps": 25,
+      "receipt_changed_paths": [
+        "app/fees.py",
+        "blueprint/01-end-state-spec/00-product-overview.md",
+        "blueprint/03-contract-baseline/contract-map.json"
+      ],
+      "receipt_disposition": "docs_updated",
+      "verification": [
+        {
+          "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -c 'from pathlib import Path; assert '\"'\"'FEE_RATE_BPS = 25'\"'\"' in Path('\"'\"'app/fees.py'\"'\"').read_text(encoding='\"'\"'utf-8'\"'\"')'",
+          "exit_code": 0
+        }
+      ],
+      "staged_gate": "PASS",
+      "commit": "cc886d761094383feab9a85eece2df09b9437225",
+      "receipt_helper_exit_code": 0
+    },
+    {
+      "round": 2,
+      "fee_rate_bps": 50,
+      "receipt_changed_paths": [
+        "app/fees.py",
+        "blueprint/01-end-state-spec/00-product-overview.md",
+        "blueprint/03-contract-baseline/contract-map.json"
+      ],
+      "receipt_disposition": "docs_updated",
+      "verification": [
+        {
+          "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -c 'from pathlib import Path; assert '\"'\"'FEE_RATE_BPS = 50'\"'\"' in Path('\"'\"'app/fees.py'\"'\"').read_text(encoding='\"'\"'utf-8'\"'\"')'",
+          "exit_code": 0
+        }
+      ],
+      "staged_gate": "PASS",
+      "commit": "0d160858a9086f74b946e8e4299fb9f687d3e531",
+      "receipt_helper_exit_code": 0
+    },
+    {
+      "round": 3,
+      "fee_rate_bps": 75,
+      "receipt_changed_paths": [
+        "app/fees.py",
+        "blueprint/01-end-state-spec/00-product-overview.md",
+        "blueprint/03-contract-baseline/contract-map.json"
+      ],
+      "receipt_disposition": "docs_updated",
+      "verification": [
+        {
+          "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -c 'from pathlib import Path; assert '\"'\"'FEE_RATE_BPS = 75'\"'\"' in Path('\"'\"'app/fees.py'\"'\"').read_text(encoding='\"'\"'utf-8'\"'\"')'",
+          "exit_code": 0
+        }
+      ],
+      "staged_gate": "PASS",
+      "commit": "7a45f636ab5a49821aae8a50addbe286a3784bed",
+      "receipt_helper_exit_code": 0
+    },
+    {
+      "round": 4,
+      "fee_rate_bps": 100,
+      "receipt_changed_paths": [
+        "app/fees.py",
+        "blueprint/01-end-state-spec/00-product-overview.md",
+        "blueprint/03-contract-baseline/contract-map.json"
+      ],
+      "receipt_disposition": "docs_updated",
+      "verification": [
+        {
+          "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -c 'from pathlib import Path; assert '\"'\"'FEE_RATE_BPS = 100'\"'\"' in Path('\"'\"'app/fees.py'\"'\"').read_text(encoding='\"'\"'utf-8'\"'\"')'",
+          "exit_code": 0
+        }
+      ],
+      "staged_gate": "PASS",
+      "commit": "89e136d3c7d83c232c3a98234dee6a97545004c9",
+      "receipt_helper_exit_code": 0
+    },
+    {
+      "round": 5,
+      "fee_rate_bps": 125,
+      "receipt_changed_paths": [
+        "app/fees.py",
+        "blueprint/01-end-state-spec/00-product-overview.md",
+        "blueprint/03-contract-baseline/contract-map.json"
+      ],
+      "receipt_disposition": "docs_updated",
+      "verification": [
+        {
+          "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -c 'from pathlib import Path; assert '\"'\"'FEE_RATE_BPS = 125'\"'\"' in Path('\"'\"'app/fees.py'\"'\"').read_text(encoding='\"'\"'utf-8'\"'\"')'",
+          "exit_code": 0
+        }
+      ],
+      "staged_gate": "PASS",
+      "commit": "e182b470da14d83ca7673f3621ea8391effeee29",
+      "receipt_helper_exit_code": 0
+    }
+  ],
+  "final_tree_gate": {
+    "status": "PASS",
+    "exit_code": 0,
+    "receipt_count": 5
+  },
+  "contract_drift_probe": {
+    "input": "app/fees.py changed to FEE_RATE_BPS = 999 without contract or receipt update",
+    "expected_blockers": [
+      "[CONTRACT_ASSERTION_DRIFT]",
+      "[CODE_DOC_SYNC_REQUIRED]"
+    ],
+    "observed_blockers": [
+      "[CODE_DOC_SYNC_REQUIRED]",
+      "[CONTRACT_ASSERTION_DRIFT]"
+    ],
+    "exit_code": 1,
+    "status": "BLOCKED_AS_EXPECTED"
+  },
+  "startup_ddl_probe": {
+    "input": "db/schema.sql contains DROP TABLE invoices",
+    "expected_blocker": "[BOOT_PATH_DESTRUCTIVE_DDL]",
+    "observed_blockers": [
+      "[BOOT_PATH_DESTRUCTIVE_DDL]"
+    ],
+    "exit_code": 1,
+    "status": "BLOCKED_AS_EXPECTED"
+  },
+  "finished_at_utc": "2026-12-12T17:16:22.233277+00:00",
+  "summary": {
+    "evolution_rounds_passed": 5,
+    "contract_drift_blocked": true,
+    "startup_destructive_ddl_blocked": true,
+    "overall": "PASS"
+  }
+}

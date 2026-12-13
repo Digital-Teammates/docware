@@ -1,0 +1,24 @@
+{
+  "name": "docware",
+  "owner": {
+    "name": "Docware Contributors"
+  },
+  "metadata": {
+    "description": "Docware is a collection of four composable Agent Skills for existing AI Coding Agents. The Skills guide the host agent through software knowledge audit, Living Blueprint maintenance, change planning, implementation, and verification. No Docware-owned agent runtime, scheduler, database, or orchestration platform is included.",
+    "version": "1.5.0",
+    "license": "MIT"
+  },
+  "plugins": [
+    {
+      "name": "docware",
+      "description": "Four composable Skills for existing AI Coding Agents: docware-audit, docware-fold, docware-plan, and docware-exec. Maintain a project-side Markdown Living Blueprint; the host agent supplies reasoning, tools, execution, and native worker orchestration.",
+      "source": "./",
+      "skills": [
+        "./skills/docware-audit",
+        "./skills/docware-fold",
+        "./skills/docware-plan",
+        "./skills/docware-exec"
+      ]
+    }
+  ]
+}

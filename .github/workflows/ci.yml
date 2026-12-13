@@ -1,0 +1,84 @@
+name: Docware CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests and package verification (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.9"
+
+      - name: Verify toolchain
+        run: |
+          python --version
+          git --version
+          python -c "import subprocess, sys; v = tuple(int(x) for x in subprocess.check_output(['git', '--version'], text=True).split()[2].split('.')[:2]); sys.exit(0 if v >= (2, 38) else 1)"
+
+      - name: Compile scripts
+        run: |
+          python -m py_compile \
+            scripts/install_skills.py \
+            scripts/package_zips.py \
+            skills/docware-fold/scripts/check_blueprint_health.py \
+            skills/docware-fold/scripts/init_blueprint.py \
+            skills/docware-fold/scripts/install_gates.py \
+            skills/docware-fold/scripts/record_receipt.py \
+            tests/test_docware_suite.py \
+            examples/invoice-hub/run_demo.py
+
+      - name: Run full test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Build and verify distributable ZIPs
+        run: |
+          python scripts/package_zips.py
+          python scripts/package_zips.py --verify
+
+      - name: Replay InvoiceHub contract-gate example
+        run: python examples/invoice-hub/run_demo.py --evidence-out "$RUNNER_TEMP/invoicehub-replay.json"
+
+      - name: Verify CRLF clone behavior (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          clone_dir="$(cygpath -u "$RUNNER_TEMP")/docware-autocrlf"
+          git clone --local --no-checkout "$GITHUB_WORKSPACE" "$clone_dir"
+          git -C "$clone_dir" checkout --detach "$GITHUB_SHA"
+          git -C "$clone_dir" config core.autocrlf true
+          git -C "$clone_dir" reset --hard "$GITHUB_SHA"
+          cd "$clone_dir"
+          python -m unittest discover -s tests -v
+          python scripts/package_zips.py
+          python scripts/package_zips.py --verify
+          python - <<'PYTHON'
+          from pathlib import Path
+          import subprocess
+          attrs = subprocess.check_output(
+              ["git", "check-attr", "eol", "--", "README.md", "install.ps1"],
+              text=True,
+          )
+          assert "README.md: eol: lf" in attrs, attrs
+          assert "install.ps1: eol: crlf" in attrs, attrs
+          print(attrs)
+          PYTHON

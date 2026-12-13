@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.3",
+  "checker_min_version": "1.5.0",
+  "project_name": "AcmePlatform",
+  "collaboration_mode": "solo",
+  "topology": "standalone",
+  "language": "en",
+  "require_baseline_smoke_gate": false,
+  "managed_repos": [
+    {
+      "id": "backend",
+      "path": "../acme-backend",
+      "role": "producer",
+      "thin_pointers": [
+        "AGENTS.md"
+      ],
+      "gates": [
+        [
+          "python3",
+          "-m",
+          "pytest",
+          "-q"
+        ]
+      ]
+    },
+    {
+      "id": "frontend",
+      "path": "../acme-frontend",
+      "role": "consumer",
+      "contract_artifact": "docs/contracts/openapi.json",
+      "thin_pointers": [
+        "AGENTS.md"
+      ],
+      "gates": [
+        [
+          "npm",
+          "run",
+          "typecheck"
+        ],
+        [
+          "npm",
+          "run",
+          "test:unit"
+        ]
+      ]
+    }
+  ],
+  "guardrails": {
+    "forbidden_terms": [
+      "LegacyWorkspace",
+      "OldTenantBucket"
+    ],
+    "exempt_files": [
+      "01-end-state-spec/99-glossary.md"
+    ],
+    "line_limits": {
+      "overview": 150,
+      "snapshot_board": 100,
+      "default_max": 400,
+      "thin_pointer_max": 30
+    },
+    "acceptance_id_prefix": "AC-",
+    "enforce_one_way_door_approval": true,
+    "one_way_door_patterns": [
+      "migrations/",
+      "alembic/",
+      "prisma/migrations",
+      "DROP TABLE",
+      "ALTER TABLE",
+      "auth/",
+      "security/",
+      "openapi.json"
+    ]
+  },
+  "enforce_contract_map": true,
+  "paths": {
+    "contract_map_file": "03-contract-baseline/contract-map.json",
+    "reconciliation_file": "04-build-snapshot/reconciliation.json"
+  },
+  "boot_path_patterns": [
+    "**/schema.sql",
+    "**/init_db*",
+    "**/bootstrap*.sql"
+  ],
+  "boot_path_exclude_globs": [
+    "**/migrations/**",
+    "**/alembic/**",
+    "**/prisma/migrations/**",
+    "**/versions/**"
+  ],
+  "gate_timeout_seconds": 600
+}

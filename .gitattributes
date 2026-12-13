@@ -1,0 +1,14 @@
+# Keep source and documentation hashes stable across operating systems.
+* text=auto eol=lf
+
+# Windows PowerShell convention.
+*.ps1 text eol=crlf
+
+# Binary artifacts must never be newline-normalized.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.zip binary
+*.pdf binary
