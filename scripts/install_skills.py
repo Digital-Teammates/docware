@@ -1,7 +1,13 @@
 """Installer for Docware's software knowledge workflow skills and L1-L3 guardrails.
 
 Installs the four Docware lifecycle skills across 28 coding agents plus the
-universal `.agents/skills` standard path. Project installs (`--project`) also offer:
+universal `.agents/skills` standard path. Project installs (`./install.sh /path/to/repo`
+or `--project`) also offer:
+- Zero-flag project setup: positional `<project_path>`, automatic language detection
+  (`zh` vs `en` from existing `README.md` / `MEMORY.md`), automatic host-memory
+  write-through pointer sync, and optional one-command `--init` to scaffold the
+  embedded 4-layer Living Blueprint alongside skills and bridges.
+- Global `docware` CLI installation (`~/.local/bin/docware`) on global `./install.sh`.
 - L1 (Multi-Entrypoint Native Bridges): maintains a marker-delimited routing block
   in root `AGENTS.md`, `@./AGENTS.md` native imports (`CLAUDE.md`, `GEMINI.md`),
   shared pointer blocks (`.github/copilot-instructions.md`, `.trae/rules/project_rules.md`),
@@ -22,19 +28,41 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILLS_SRC_DIR = REPO_ROOT / "skills"
+
+
+def _resolve_skills_src_dir(repo_root: Path) -> Path:
+    candidates = (
+        repo_root / "skills",
+        repo_root.parent / "skills",
+        repo_root.parent.parent / ".claude" / "skills",
+        repo_root.parent.parent / ".codex" / "skills",
+        repo_root.parent.parent / ".gemini" / "antigravity" / "skills",
+    )
+    for cand in candidates:
+        if (cand / "docware-fold" / "SKILL.md").is_file():
+            return cand
+    return repo_root / "skills"
+
+
+SKILLS_SRC_DIR = _resolve_skills_src_dir(REPO_ROOT)
+INIT_BLUEPRINT_SCRIPT = SKILLS_SRC_DIR / "docware-fold" / "scripts" / "init_blueprint.py"
 INSTALL_GATES_SCRIPT = SKILLS_SRC_DIR / "docware-fold" / "scripts" / "install_gates.py"
+MANAGE_MEMORY_SCRIPT = SKILLS_SRC_DIR / "docware-fold" / "scripts" / "manage_memory.py"
 MARKETPLACE_JSON = REPO_ROOT / ".claude-plugin" / "marketplace.json"
 INSTALL_STATE_REL_PATH = ".agents/.docware-install.json"
+CLI_LAUNCHER_MARKER = "# DOCWARE_MANAGED_CLI_LAUNCHER"
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 CANONICAL_SKILLS = (
     "docware-audit",
@@ -53,6 +81,120 @@ def read_docware_version() -> str:
 
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def detect_project_language(project_root: Path, explicit_lang: str | None) -> str:
+    if explicit_lang in ("en", "zh"):
+        return explicit_lang
+    manifest_file = project_root / "blueprint" / "blueprint.manifest.json"
+    if manifest_file.is_file():
+        try:
+            lang = str(json.loads(manifest_file.read_text(encoding="utf-8")).get("language", "")).strip().lower()
+            if lang in ("en", "zh"):
+                return lang
+        except (OSError, json.JSONDecodeError):
+            pass
+    prior_state = load_install_state(project_root)
+    state_lang = str(prior_state.get("language", "")).strip().lower()
+    if state_lang in ("en", "zh"):
+        return state_lang
+    for rel in ("MEMORY.md", "AGENTS.md", "README.md", "README.zh-CN.md"):
+        candidate = project_root / rel
+        if candidate.is_file():
+            sample = candidate.read_text(encoding="utf-8", errors="replace")[:4096]
+            if CJK_RE.search(sample):
+                return "zh"
+            if rel in ("MEMORY.md", "README.md"):
+                return "en"
+    return "en"
+
+
+def sync_global_cli_launcher(
+    home_dir: Path,
+    *,
+    uninstall: bool,
+    dry_run: bool,
+    force: bool = False,
+) -> dict[str, object] | None:
+    """Install or remove `<home_dir>/.local/bin/docware` completely decoupled from the source clone."""
+    bin_path = home_dir / ".local" / "bin" / "docware"
+    runtime_dir = home_dir / ".agents" / ".docware-runtime"
+    existed = bin_path.is_file() or bin_path.is_symlink()
+    existing_text = (
+        bin_path.read_text(encoding="utf-8", errors="replace")
+        if bin_path.is_file() and not bin_path.is_symlink()
+        else ""
+    )
+    if existed and CLI_LAUNCHER_MARKER not in existing_text and not bin_path.is_symlink() and not force:
+        return {
+            "action": "skip:global_cli_unmanaged",
+            "destination": str(bin_path),
+            "changed": False,
+        }
+
+    if uninstall:
+        if not dry_run and runtime_dir.is_dir():
+            shutil.rmtree(runtime_dir, ignore_errors=True)
+            if runtime_dir.parent.is_dir() and not any(runtime_dir.parent.iterdir()):
+                runtime_dir.parent.rmdir()
+        if not existed:
+            return None
+        if not dry_run:
+            bin_path.unlink()
+            if bin_path.parent.is_dir() and not any(bin_path.parent.iterdir()):
+                bin_path.parent.rmdir()
+        return {
+            "action": "uninstall:cli",
+            "destination": str(bin_path),
+            "changed": True,
+        }
+
+    if not dry_run:
+        rt_scripts = runtime_dir / "scripts"
+        rt_templates = runtime_dir / "templates"
+        rt_scripts.mkdir(parents=True, exist_ok=True)
+        rt_templates.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(__file__).resolve(), rt_scripts / "install_skills.py")
+        src_templates = REPO_ROOT / "templates"
+        if src_templates.is_dir():
+            for tpl in src_templates.glob("*.md"):
+                shutil.copy2(tpl, rt_templates / tpl.name)
+
+    launcher_code = (
+        "#!/usr/bin/env python3\n"
+        f"{CLI_LAUNCHER_MARKER}\n"
+        "import os\n"
+        "import subprocess\n"
+        "import sys\n"
+        "from pathlib import Path\n\n"
+        "HOME_DIR = Path(__file__).resolve().parents[2]\n"
+        "RUNTIME_DIR = HOME_DIR / '.agents' / '.docware-runtime'\n"
+        "if (RUNTIME_DIR / 'scripts' / 'install_skills.py').is_file():\n"
+        "    os.environ.setdefault('DOCWARE_REPO_ROOT', str(RUNTIME_DIR))\n"
+        "CANDIDATES = (\n"
+        "    HOME_DIR / '.agents' / 'skills' / 'docware-fold' / 'scripts' / 'docware_cli.py',\n"
+        "    HOME_DIR / '.claude' / 'skills' / 'docware-fold' / 'scripts' / 'docware_cli.py',\n"
+        "    HOME_DIR / '.codex' / 'skills' / 'docware-fold' / 'scripts' / 'docware_cli.py',\n"
+        "    HOME_DIR / '.gemini' / 'antigravity' / 'skills' / 'docware-fold' / 'scripts' / 'docware_cli.py',\n"
+        ")\n"
+        "target = next((p for p in CANDIDATES if p.is_file()), None)\n"
+        "if target is None:\n"
+        "    sys.stderr.write('Error: docware_cli.py not found in global skills. Re-run ./install.sh.\\n')\n"
+        "    sys.exit(1)\n"
+        "sys.exit(subprocess.call([sys.executable, str(target), *sys.argv[1:]]))\n"
+    )
+    changed = existing_text != launcher_code or bin_path.is_symlink() or not existed
+    if changed and not dry_run:
+        bin_path.parent.mkdir(parents=True, exist_ok=True)
+        if bin_path.is_symlink():
+            bin_path.unlink()
+        bin_path.write_text(launcher_code, encoding="utf-8")
+        bin_path.chmod(0o755)
+    return {
+        "action": "install:cli",
+        "destination": str(bin_path),
+        "changed": changed,
+    }
 
 
 @dataclass(frozen=True)
@@ -548,6 +690,8 @@ BRIDGE_SPECS: dict[str, BridgeSpec] = {
     "trae-cn": BridgeSpec(".trae/rules/project_rules.md", "shared_block"),
     "cursor": BridgeSpec(".cursor/rules/docware.mdc", "dedicated_rule", MDC_ALWAYS_FRONTMATTER),
     "windsurf": BridgeSpec(".windsurf/rules/docware.md", "dedicated_rule", ALWAYS_ON_FRONTMATTER),
+    "kiro": BridgeSpec(".kiro/steering/docware.md", "dedicated_rule"),
+    "workbuddy": BridgeSpec(".workbuddy-ai/rules/docware.md", "dedicated_rule", MDC_ALWAYS_FRONTMATTER),
     "cline": BridgeSpec(".clinerules/docware.md", "dedicated_rule"),
     "roo": BridgeSpec(".roo/rules/docware.md", "dedicated_rule"),
     "kilo": BridgeSpec(".kilocode/rules/docware.md", "dedicated_rule"),
@@ -692,18 +836,51 @@ def extract_managed_inner_block(
     return content[s_idx:e_idx].strip()
 
 
+def render_native_import_body(rel_path: str, language: str) -> str:
+    if rel_path == "CLAUDE.md":
+        if language == "zh":
+            return (
+                "@./AGENTS.md\n\n"
+                "> **Docware 跨 Agent 记忆接管**：开工必先读取根 `MEMORY.md` 与 `docs/specs/INDEX.md`；"
+                "任何跨会话进展、裁决与踩坑红线必须写穿回根 `MEMORY.md`（`docware note/log` 或 `manage_memory.py remember`），"
+                "严禁仅写入 `~/.claude/projects/.../memory/` 宿主私有目录。"
+            )
+        return (
+            "@./AGENTS.md\n\n"
+            "> **Docware Cross-Agent Memory Takeover**: Read root `MEMORY.md` and `docs/specs/INDEX.md` first; "
+            "write enduring progress, rulings, and pitfalls through to root `MEMORY.md` (`docware note/log` or `manage_memory.py remember`) "
+            "instead of siloing them in `~/.claude/projects/.../memory/`."
+        )
+    if rel_path == "GEMINI.md":
+        if language == "zh":
+            return (
+                "@./AGENTS.md\n\n"
+                "> **Docware 跨 Agent 记忆接管**：开工必先读取根 `MEMORY.md` 与 `docs/specs/INDEX.md`；"
+                "任何跨会话进展、裁决与踩坑红线必须先写穿回根 `MEMORY.md`（`docware note/log` 或 `manage_memory.py remember`），"
+                "宿主 `memory_save` 仅保留指向仓库 `MEMORY.md` 的薄指针，禁止私有化项目事实。"
+            )
+        return (
+            "@./AGENTS.md\n\n"
+            "> **Docware Cross-Agent Memory Takeover**: Read root `MEMORY.md` and `docs/specs/INDEX.md` first; "
+            "write enduring progress, rulings, and pitfalls through to root `MEMORY.md` (`docware note/log` or `manage_memory.py remember`) "
+            "and keep host `memory_save` as a thin pointer only."
+        )
+    return "@./AGENTS.md"
+
+
 def render_pointer_bridge_body(language: str) -> str:
     if language == "zh":
         return (
-            "## Docware 软件知识体系与路由入口\n"
-            "代码是运行产物，描述才是软件定义。修改任何项目行为、接口契约或代码前，"
-            "必须先读取仓库根目录 `AGENTS.md`，定位唯一生效的 Living Blueprint（活态工程蓝图），"
-            "并按其中的生命周期路由加载 `.agents/skills/docware-*/SKILL.md`。"
+            "## Docware 软件知识体系、跨 Agent 记忆接管与路由入口\n"
+            "代码是运行产物，描述才是软件定义。开工必先读取仓库根 `MEMORY.md`（跨 Agent 共享热记忆写穿主源，"
+            "禁止把项目进展与踩坑仅留在 IDE/宿主私有记忆中）、`docs/specs/INDEX.md`（在途任务规格书，日常迭代无需每轮折入蓝图）"
+            "以及根目录 `AGENTS.md`，定位唯一生效的 Living Blueprint 并按生命周期路由加载 `.agents/skills/docware-*/SKILL.md`。"
         )
     return (
-        "## Docware Software Knowledge & Routing Entrypoint\n"
-        "Software is defined in language. Code is its runtime output. Before modifying "
-        "project behavior, contracts, or code, read the repository-root `AGENTS.md`, "
+        "## Docware Software Knowledge, Cross-Agent Memory Takeover & Routing Entrypoint\n"
+        "Software is defined in language. Code is its runtime output. Read repository-root `MEMORY.md` "
+        "(canonical write-through shared hot memory; never silo project facts in private host/IDE memory), "
+        "`docs/specs/INDEX.md` (staged task specs without every-turn Blueprint folding), and `AGENTS.md` first, "
         "locate the governing Living Blueprint, and follow `.agents/skills/docware-*/SKILL.md`."
     )
 
@@ -775,17 +952,20 @@ def update_managed_section(
 
 
 def _prune_empty_bridge_dirs(directory: Path) -> None:
-    """Remove empty rule directories created specifically for dedicated bridges."""
+    """Remove empty rule or scaffold directories created specifically for bridges/scaffolds."""
     current = directory
-    for _ in range(2):
+    for _ in range(3):
         if (
             current.is_dir()
             and current.name
             in {
                 "rules",
+                "steering",
                 ".clinerules",
                 ".cursor",
                 ".windsurf",
+                ".kiro",
+                ".workbuddy-ai",
                 ".roo",
                 ".kilocode",
                 ".continue",
@@ -794,6 +974,9 @@ def _prune_empty_bridge_dirs(directory: Path) -> None:
                 ".qoder",
                 ".lingma",
                 ".comate",
+                "specs",
+                "memory",
+                "docs",
             }
             and not any(current.iterdir())
         ):
@@ -935,6 +1118,69 @@ def _target_is_active_in_project(
     )
 
 
+def _sync_non_destructive_memory_scaffolds(
+    project_root: Path,
+    managed_blocks: dict[str, str],
+    *,
+    language: str,
+    present: bool,
+    dry_run: bool,
+) -> list[dict[str, object]]:
+    """Scaffold MEMORY.md on install without ever clobbering user data."""
+    import importlib.util
+    from datetime import date as _date
+
+    spec = importlib.util.spec_from_file_location("docware_manage_memory", MANAGE_MEMORY_SCRIPT)
+    if spec is None or spec.loader is None:
+        return []
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    project_name = project_root.name or "Project"
+    today_iso = _date.today().isoformat()
+    scaffolds = (
+        ("MEMORY.md", mod.render_initial_memory(project_name, language, today_iso)),
+    )
+    ops: list[dict[str, object]] = []
+    for rel_path, default_text in scaffolds:
+        key = f"__scaffold__:{rel_path}"
+        target_file = project_root / rel_path
+        recorded_scaffold_hash = managed_blocks.get(key)
+        existed = target_file.is_file()
+        current_text = target_file.read_text(encoding="utf-8") if existed else ""
+        current_hash = sha256_text(current_text) if existed else None
+
+        if present:
+            if not existed:
+                if not dry_run:
+                    target_file.parent.mkdir(parents=True, exist_ok=True)
+                    target_file.write_text(default_text, encoding="utf-8")
+                managed_blocks[key] = sha256_text(default_text)
+                ops.append({"action": f"scaffold:{rel_path}", "destination": str(target_file), "changed": True})
+            elif recorded_scaffold_hash and current_hash == recorded_scaffold_hash:
+                new_hash = sha256_text(default_text)
+                changed = current_text != default_text
+                if changed and not dry_run:
+                    target_file.write_text(default_text, encoding="utf-8")
+                managed_blocks[key] = new_hash
+                ops.append({"action": f"scaffold:{rel_path}", "destination": str(target_file), "changed": changed})
+            else:
+                ops.append({"action": f"preserve:{rel_path}", "destination": str(target_file), "changed": False})
+        else:
+            has_other_specs = (
+                rel_path == "docs/specs/INDEX.md"
+                and target_file.parent.is_dir()
+                and any(p.name != "INDEX.md" for p in target_file.parent.glob("*.md"))
+            )
+            if existed and recorded_scaffold_hash and current_hash == recorded_scaffold_hash and not has_other_specs:
+                if not dry_run:
+                    target_file.unlink()
+                    _prune_empty_bridge_dirs(target_file.parent)
+                ops.append({"action": f"remove:{rel_path}", "destination": str(target_file), "changed": True})
+            managed_blocks.pop(key, None)
+    return ops
+
+
 def sync_project_instructions(
     project_root: Path,
     targets: list[AgentTarget],
@@ -944,9 +1190,10 @@ def sync_project_instructions(
     dry_run: bool,
     uninstall: bool,
     disabled: bool,
+    no_memory: bool = False,
     force: bool = False,
 ) -> list[dict[str, object]]:
-    """Keep project AGENTS.md, native bridges, and `.docware-install.json` in sync."""
+    """Keep project AGENTS.md, MEMORY.md scaffold, native bridges, and `.docware-install.json` in sync."""
     if disabled:
         return []
 
@@ -1018,7 +1265,7 @@ def sync_project_instructions(
                 bridge_path,
                 start_marker=DOCWARE_IMPORT_START,
                 end_marker=DOCWARE_IMPORT_END,
-                body="@./AGENTS.md" if should_exist else None,
+                body=render_native_import_body(rel_path, language) if should_exist else None,
                 recorded_inner_hash=recorded_hash,
                 force=force,
                 dry_run=dry_run,
@@ -1057,6 +1304,20 @@ def sync_project_instructions(
             }
         )
 
+    if not no_memory:
+        operations.extend(
+            _sync_non_destructive_memory_scaffolds(
+                project_root,
+                managed_blocks,
+                language=language,
+                present=bool(agents_body) and not uninstall,
+                dry_run=dry_run,
+            )
+        )
+
+    if not agents_body:
+        managed_blocks.clear()
+
     save_or_remove_install_state(
         project_root,
         managed_blocks,
@@ -1077,8 +1338,21 @@ def print_agent_catalog(home_dir: Path, check_path_bins: bool = True) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8")
+            except Exception:
+                pass
     parser = argparse.ArgumentParser(
-        description="Install Docware software knowledge lifecycle skills and L1-L3 guardrails."
+        description="Install Docware software knowledge lifecycle skills, unified CLI, and L1-L3 guardrails."
+    )
+    parser.add_argument(
+        "project_path",
+        nargs="?",
+        type=Path,
+        default=None,
+        help="Optional positional project directory (shorthand for -p / --project).",
     )
     parser.add_argument(
         "-a",
@@ -1105,7 +1379,7 @@ def main(argv: list[str] | None = None) -> int:
         "--global",
         dest="global_scope",
         action="store_true",
-        help="Install to user global skill directories (default when --project is omitted).",
+        help="Install to user global skill directories (default when project path is omitted).",
     )
     scope_group.add_argument(
         "-p",
@@ -1113,6 +1387,13 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="Install into a specific project workspace root instead of user home.",
+    )
+    parser.add_argument(
+        "-i",
+        "--init",
+        dest="init_blueprint",
+        action="store_true",
+        help="One-step full setup: also initialize (or upgrade scripts of) embedded ./blueprint and docs/specs/INDEX.md.",
     )
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument(
@@ -1135,6 +1416,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-path-probe",
         action="store_true",
         help="Detect agents strictly from HOME directories without probing system PATH binaries.",
+    )
+    parser.add_argument(
+        "--no-cli",
+        action="store_true",
+        help="Skip installing the ~/.local/bin/docware launcher during global installation.",
     )
     parser.add_argument(
         "--uninstall",
@@ -1163,6 +1449,21 @@ def main(argv: list[str] | None = None) -> int:
         help="Skip L1 project AGENTS.md integration and native instruction-file bridges (project scope only).",
     )
     parser.add_argument(
+        "--no-memory",
+        action="store_true",
+        help="Skip scaffolding MEMORY.md and docs/specs/INDEX.md during project install.",
+    )
+    parser.add_argument(
+        "--sync-host-memory",
+        action="store_true",
+        help="Explicitly sync write-through thin pointers into detected local host-agent private memory folders.",
+    )
+    parser.add_argument(
+        "--no-sync-host-memory",
+        action="store_true",
+        help="Skip automatic host-agent private memory pointer synchronization.",
+    )
+    parser.add_argument(
         "--install-gates",
         action="store_true",
         help="Also enable fail-closed L2 Git pre-commit hooks and L3 GitHub Actions CI gate workflow when a Living Blueprint exists (project scope only).",
@@ -1176,7 +1477,7 @@ def main(argv: list[str] | None = None) -> int:
         "--blueprint-root",
         type=Path,
         default=None,
-        help="Explicit Blueprint directory for --install-gates (auto-discovered from project root or ./blueprint when omitted).",
+        help="Explicit Blueprint directory for --init / --install-gates (defaults to <project>/blueprint).",
     )
     parser.add_argument(
         "--force",
@@ -1186,8 +1487,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--lang",
         choices=("en", "zh"),
-        default="en",
-        help="Language for the generated project AGENTS.md workflow block and bridges (en or zh).",
+        default=None,
+        help="Language for generated project AGENTS.md, bridges, and scaffolds (auto-detected from README/MEMORY when omitted).",
     )
     parser.add_argument(
         "--json",
@@ -1196,8 +1497,20 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
+    if args.project_path is not None:
+        if args.global_scope:
+            parser.error("positional project_path cannot be combined with --global")
+        if (
+            args.project is not None
+            and args.project.expanduser().resolve() != args.project_path.expanduser().resolve()
+        ):
+            parser.error("conflicting positional project_path and --project")
+        args.project = args.project_path
     if args.run_gates and not args.install_gates:
         parser.error("--run-gates requires --install-gates")
+    if args.init_blueprint and args.project is None:
+        parser.error("--init requires a target project path (e.g. `./install.sh /path/to/repo --init`)")
+
     home_dir = (args.home if args.home is not None else Path.home()).expanduser().resolve()
     check_bins = not args.no_path_probe
     install_mode = "symlink" if args.symlink else "copy"
@@ -1228,6 +1541,7 @@ def main(argv: list[str] | None = None) -> int:
     if is_project and ALIAS_MAP["universal"] not in targets:
         targets.append(ALIAS_MAP["universal"])
     base_root = args.project.expanduser().resolve() if is_project else home_dir
+    effective_lang = detect_project_language(base_root, args.lang) if is_project else (args.lang or "en")
 
     dir_to_agents: dict[Path, list[str]] = {}
     for target in targets:
@@ -1260,13 +1574,20 @@ def main(argv: list[str] | None = None) -> int:
     operations: list[dict[str, object]] = []
     succeeded_dirs: list[tuple[Path, list[str]]] = []
     blocked_dirs: list[tuple[Path, list[str], str]] = []
+    cli_launcher_op: dict[str, object] | None = None
 
     if is_project and not args.dry_run:
-        import tempfile
-
+        base_root.mkdir(parents=True, exist_ok=True)
+        bp_target = (
+            args.blueprint_root.expanduser().resolve()
+            if args.blueprint_root is not None
+            else (base_root / "blueprint").resolve()
+        )
         with tempfile.TemporaryDirectory() as rollback_tmp:
             tx = ProjectWorkspaceTransaction(base_root)
             tx.snapshot_file(base_root / "AGENTS.md")
+            tx.snapshot_file(base_root / "MEMORY.md")
+            tx.snapshot_file(base_root / "docs/specs/INDEX.md")
             tx.snapshot_file(base_root / INSTALL_STATE_REL_PATH)
             tx.snapshot_file(base_root / ".github/workflows/docware-blueprint-gate.yml")
             for spec in BRIDGE_SPECS.values():
@@ -1274,6 +1595,8 @@ def main(argv: list[str] | None = None) -> int:
             for target_dir in dir_to_agents:
                 for sk in skills:
                     tx.snapshot_skill_dest(target_dir / sk, Path(rollback_tmp))
+            if args.init_blueprint and bp_target.is_relative_to(base_root):
+                tx.snapshot_skill_dest(bp_target, Path(rollback_tmp))
 
             try:
                 for target_dir, agent_ids in dir_to_agents.items():
@@ -1312,19 +1635,62 @@ def main(argv: list[str] | None = None) -> int:
                         base_root,
                         targets,
                         skills,
-                        language=args.lang,
+                        language=effective_lang,
                         dry_run=False,
                         uninstall=args.uninstall,
                         disabled=args.no_agents_md,
+                        no_memory=args.no_memory,
                         force=args.force,
                     )
                 )
+
+                if args.init_blueprint and not args.uninstall:
+                    if (bp_target / "blueprint.manifest.json").is_file() and not args.force:
+                        bp_cmd = [
+                            sys.executable,
+                            str(INIT_BLUEPRINT_SCRIPT),
+                            "--root",
+                            str(bp_target),
+                            "--upgrade-scripts",
+                        ]
+                    else:
+                        bp_cmd = [
+                            sys.executable,
+                            str(INIT_BLUEPRINT_SCRIPT),
+                            "--root",
+                            str(bp_target),
+                            "--topology",
+                            "embedded",
+                            "--lang",
+                            effective_lang,
+                            "--name",
+                            base_root.name or "Project",
+                            "--write-thin-pointers",
+                        ]
+                        if not args.no_memory:
+                            bp_cmd.append("--init-memory")
+                        if args.force:
+                            bp_cmd.append("--force")
+                    bp_res = subprocess.run(
+                        bp_cmd, text=True, encoding="utf-8", errors="replace", capture_output=True, check=False
+                    )
+                    if bp_res.returncode != 0:
+                        raise RuntimeError(
+                            bp_res.stderr.strip() or bp_res.stdout.strip() or "Failed to initialize Living Blueprint"
+                        )
+                    operations.append(
+                        {
+                            "action": "init:blueprint",
+                            "destination": str(bp_target),
+                            "changed": True,
+                        }
+                    )
 
                 if args.install_gates or args.uninstall:
                     bp_candidate = (
                         args.blueprint_root.expanduser().resolve()
                         if args.blueprint_root is not None
-                        else base_root
+                        else (bp_target if args.init_blueprint else base_root)
                     )
                     gate_cmd = [
                         sys.executable,
@@ -1340,7 +1706,7 @@ def main(argv: list[str] | None = None) -> int:
                     if args.uninstall:
                         gate_cmd.append("--uninstall")
                     gate_res = subprocess.run(
-                        gate_cmd, text=True, capture_output=True, check=False
+                        gate_cmd, text=True, encoding="utf-8", errors="replace", capture_output=True, check=False
                     )
                     if gate_res.returncode == 0:
                         gate_payload = json.loads(gate_res.stdout)
@@ -1356,6 +1722,44 @@ def main(argv: list[str] | None = None) -> int:
                         raise RuntimeError(
                             gate_res.stderr.strip() or "Blueprint not found for --install-gates"
                         )
+
+                is_temp_dir = False
+                try:
+                    is_temp_dir = base_root.is_relative_to(Path(tempfile.gettempdir()).resolve())
+                except ValueError:
+                    is_temp_dir = False
+                should_sync_host = (
+                    not args.uninstall
+                    and not args.no_agents_md
+                    and not args.no_memory
+                    and not args.no_sync_host_memory
+                    and (
+                        args.sync_host_memory
+                        or args.init_blueprint
+                        or ((base_root / ".git").exists() and not is_temp_dir)
+                    )
+                )
+                if should_sync_host:
+                    sync_cmd = [
+                        sys.executable,
+                        str(MANAGE_MEMORY_SCRIPT),
+                        "sync-host",
+                        "--project",
+                        str(base_root),
+                        "--home",
+                        str(home_dir),
+                        "--json",
+                    ]
+                    if (bp_target / "blueprint.manifest.json").is_file():
+                        sync_cmd.extend(["--root", str(bp_target)])
+                    sync_res = subprocess.run(
+                        sync_cmd, text=True, encoding="utf-8", errors="replace", capture_output=True, check=False
+                    )
+                    if sync_res.returncode == 0:
+                        for hp in json.loads(sync_res.stdout).get("synced_host_memories", []):
+                            operations.append(
+                                {"action": "sync:host_memory_pointer", "destination": hp, "changed": True}
+                            )
             except (OSError, ValueError, RuntimeError) as exc:
                 tx.rollback()
                 operations.clear()
@@ -1395,6 +1799,19 @@ def main(argv: list[str] | None = None) -> int:
             except PermissionError as exc:
                 blocked_dirs.append((target_dir, agent_ids, str(exc)))
 
+        if not is_project and not args.no_cli:
+            try:
+                cli_launcher_op = sync_global_cli_launcher(
+                    home_dir,
+                    uninstall=args.uninstall,
+                    dry_run=args.dry_run,
+                    force=args.force,
+                )
+                if cli_launcher_op is not None:
+                    operations.append(cli_launcher_op)
+            except PermissionError:
+                pass
+
         if is_project:
             try:
                 operations.extend(
@@ -1402,10 +1819,11 @@ def main(argv: list[str] | None = None) -> int:
                         base_root,
                         targets,
                         skills,
-                        language=args.lang,
+                        language=effective_lang,
                         dry_run=True,
                         uninstall=args.uninstall,
                         disabled=args.no_agents_md,
+                        no_memory=args.no_memory,
                         force=args.force,
                     )
                 )
@@ -1422,6 +1840,7 @@ def main(argv: list[str] | None = None) -> int:
                     "dry_run": args.dry_run,
                     "scope": "project" if is_project else "global",
                     "scope_root": str(base_root),
+                    "language": effective_lang,
                     "skills": skills,
                     "agents": [t.id for t in targets],
                     "operations": operations,
@@ -1445,6 +1864,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         for target_dir, agent_ids in succeeded_dirs:
             print(f"  - {target_dir}  (agents: {', '.join(agent_ids)})")
+        if cli_launcher_op and cli_launcher_op.get("action") == "install:cli":
+            print(f"  - CLI launcher: {cli_launcher_op['destination']}  (run `docware --help`)")
 
     if blocked_dirs:
         print(
@@ -1459,7 +1880,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "Tip: run `./install.sh` directly in your native OS terminal for global (~/) install, "
             "pass `--force` when intentionally overwriting hand-edited Docware blocks, "
-            "or initialize a Living Blueprint before passing `--install-gates`.",
+            "or pass `--init` with `--install-gates` to bootstrap the Blueprint and Git/CI gates together.",
             file=sys.stderr,
         )
     return exit_code

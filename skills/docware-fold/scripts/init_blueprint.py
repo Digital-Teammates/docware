@@ -16,7 +16,13 @@ from pathlib import Path
 
 BUNDLED_CHECKER_VERSION = "1.5.0"
 SCRIPTS_STATE_FILENAME = ".docware-scripts.json"
-BUNDLED_SCRIPT_NAMES = ("check_blueprint_health.py", "install_gates.py", "record_receipt.py")
+BUNDLED_SCRIPT_NAMES = (
+    "check_blueprint_health.py",
+    "install_gates.py",
+    "record_receipt.py",
+    "manage_memory.py",
+    "docware_cli.py",
+)
 
 
 def parse_semver(version_str: str) -> tuple[int, int, int] | None:
@@ -384,14 +390,16 @@ def preserve_docware_managed_block(existing: str, generated_pointer: str) -> str
 def build_thin_pointer(blueprint_rel_path: str, lang: str) -> str:
     if lang == "zh":
         return (
-            "# 活态工程蓝图薄指针\n"
-            f"项目唯一软件定义真源：`{blueprint_rel_path}`。开工先读 manifest、第四层队列及相关第一/三层章节；常规任务严禁遍历、打开或读取 `99-*` 历史归档文件。\n"
-            f"业务或契约变更须回写蓝图，并执行 `python3 {blueprint_rel_path}/scripts/check_blueprint_health.py`。\n"
+            "# 活态工程蓝图与跨 Agent 记忆薄指针\n"
+            "开工必读根 `MEMORY.md`（热记忆写穿主源，禁止仅写宿主私有记忆）与 `docs/specs/INDEX.md`（在途任务规格，无需每轮折入蓝图）。\n"
+            f"项目唯一软件定义真源：`{blueprint_rel_path}`。按需读取 manifest 与相关第一/三/四层章节；常规任务严禁遍历、打开或读取 `99-*` 历史归档文件。\n"
+            f"收工通过 `python3 {blueprint_rel_path}/scripts/manage_memory.py remember` 更新记忆；业务或契约变更须回写蓝图，并执行 `python3 {blueprint_rel_path}/scripts/check_blueprint_health.py`。\n"
         )
     return (
-        "# Living Blueprint Thin Pointer\n"
+        "# Living Blueprint & Cross-Agent Memory Thin Pointer\n"
+        "Read root `MEMORY.md` first (write-through shared hot memory; never silo facts in private host memory) and `docs/specs/INDEX.md` (staged task specs without every-turn Blueprint folding).\n"
         f"Project source of truth: `{blueprint_rel_path}`. Read manifest, Layer 4 queue, and relevant Layer 1/3 sections; never list, open, or read `99-*` archive files during normal tasks.\n"
-        f"Fold approved business or contract changes back and run `python3 {blueprint_rel_path}/scripts/check_blueprint_health.py`.\n"
+        f"Persist handoffs via `python3 {blueprint_rel_path}/scripts/manage_memory.py remember`; fold approved business or contract changes back and run `python3 {blueprint_rel_path}/scripts/check_blueprint_health.py`.\n"
     )
 
 
@@ -542,7 +550,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--write-thin-pointers",
         action="store_true",
-        help="Write <=30-line AGENTS.md thin pointer into managed repositories (backs up existing AGENTS.md to Layer 99).",
+        help="Write <=30-line AGENTS.md thin pointer and scaffold MEMORY.md + docs/specs/INDEX.md in managed repositories.",
+    )
+    parser.add_argument(
+        "--init-memory",
+        action="store_true",
+        help="Scaffold MEMORY.md and docs/specs/INDEX.md in managed repositories without overwriting existing memory files.",
     )
     parser.add_argument(
         "--install-gates",
@@ -557,7 +570,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--upgrade-scripts",
         action="store_true",
-        help="Upgrade bundled check_blueprint_health.py and install_gates.py (protecting local script edits unless --force backs them up to Layer 99) without touching Layer 1-4 documents.",
+        help="Upgrade bundled check_blueprint_health.py, install_gates.py, record_receipt.py, and manage_memory.py without touching Layer 1-4 documents.",
     )
     parser.add_argument("--force", action="store_true", help="Overwrite existing blueprint files or back up and overwrite locally modified bundled scripts.")
     args = parser.parse_args(argv)
@@ -672,13 +685,13 @@ def main(argv: list[str] | None = None) -> int:
     generated_json = {
         manifest["paths"]["contract_map_file"]: {
             "schema_version": "1.0", "exclude_globs": [
-                "AGENTS.md", "CLAUDE.md", "GEMINI.md",
+                "AGENTS.md", "CLAUDE.md", "GEMINI.md", "MEMORY.md",
                 ".github/copilot-instructions.md", ".github/workflows/docware-blueprint-gate.yml",
                 ".agents/**", ".claude/**", ".cursor/**", ".windsurf/**", ".cline/**",
                 ".roo/**", ".continue/**", ".goose/**", ".kiro/**", ".openhands/**",
                 ".trae/**", ".codebuddy/**", ".workbuddy-ai/**", ".qoder/**", ".lingma/**",
                 ".qwen/**", ".iflow/**", ".codeartsdoer/**", ".dsh/**", ".comate/**",
-                ".github/skills/**",
+                ".github/skills/**", "docs/memory/**", "docs/specs/**",
             ], "contracts": []
         },
         manifest["paths"]["reconciliation_file"]: {
@@ -693,12 +706,13 @@ def main(argv: list[str] | None = None) -> int:
 
     scripts_dst_dir = copy_bundled_scripts(root)
 
-    if args.write_thin_pointers:
+    if args.write_thin_pointers or args.init_memory:
         archive_dir = root / (
             "99-历史归档与过程留痕/pre-blueprint-pointers"
             if args.lang == "zh"
             else "99-historical-archive/pre-blueprint-pointers"
         )
+        manage_mem_script = scripts_dst_dir / "manage_memory.py"
         for repo in manifest.get("managed_repos", []):
             repo_root = (root / repo["path"]).resolve()
             if not repo_root.is_dir():
@@ -707,21 +721,43 @@ def main(argv: list[str] | None = None) -> int:
                 rel_to_bp = Path(os.path.relpath(root, repo_root)).as_posix()
             except ValueError:
                 rel_to_bp = str(root)
-            for ptr_name in repo.get("thin_pointers", ["AGENTS.md"]):
-                ptr_file = repo_root / ptr_name
-                if ptr_file.is_file():
-                    archive_dir.mkdir(parents=True, exist_ok=True)
-                    backup_file = archive_dir / f"{repo['id']}__{Path(ptr_name).name}"
-                    if not backup_file.exists():
-                        shutil.copy2(ptr_file, backup_file)
-                pointer_content = build_thin_pointer(rel_to_bp, args.lang)
-                if ptr_file.is_file():
-                    existing_pointer = ptr_file.read_text(encoding="utf-8")
-                    pointer_content = preserve_docware_managed_block(
-                        existing_pointer,
-                        pointer_content,
-                    )
-                ptr_file.write_text(pointer_content, encoding="utf-8")
+            if args.write_thin_pointers:
+                for ptr_name in repo.get("thin_pointers", ["AGENTS.md"]):
+                    ptr_file = repo_root / ptr_name
+                    if ptr_file.is_file():
+                        archive_dir.mkdir(parents=True, exist_ok=True)
+                        backup_file = archive_dir / f"{repo['id']}__{Path(ptr_name).name}"
+                        if not backup_file.exists():
+                            shutil.copy2(ptr_file, backup_file)
+                    pointer_content = build_thin_pointer(rel_to_bp, args.lang)
+                    if ptr_file.is_file():
+                        existing_pointer = ptr_file.read_text(encoding="utf-8")
+                        pointer_content = preserve_docware_managed_block(
+                            existing_pointer,
+                            pointer_content,
+                        )
+                    ptr_file.write_text(pointer_content, encoding="utf-8")
+            init_mem_cmd = [
+                sys.executable,
+                str(manage_mem_script),
+                "init",
+                "--project",
+                str(repo_root),
+                "--root",
+                str(root),
+                "--name",
+                args.name,
+                "--lang",
+                args.lang,
+            ]
+            if not args.init_memory:
+                init_mem_cmd.append("--memory-only")
+            subprocess.run(
+                init_mem_cmd,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
 
     if args.install_gates:
         print(

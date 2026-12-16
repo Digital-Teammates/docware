@@ -1,321 +1,233 @@
 # Docware
 
-Docware 为 AI Coding Agent 仓库增加可执行的项目契约与证据门禁。在本地 Git commit 和 CI 阶段，它能够拦截未申报源码漂移、未映射新增文件、普通启动路径中的破坏性 DDL，以及缺少恢复证据的破坏性迁移。
-
-四个可组合 Skills 负责维护项目侧 Blueprint；可选 Git Hook 与 CI 检查将已确认契约转化为可验证的交付约束。
-
 **代码是运行产物，描述才是软件定义。**
-*Living Blueprint 承载软件的规范意图与工程契约，代码承载当前运行实现，测试与验收证据证明两者一致。*
+*`MEMORY.md` 承载跨 Agent 实时热记忆，`docs/specs/` 承载日常在途设计，`Living Blueprint` 承载定型产品规范与确定性契约，测试与回执证据证明代码与描述一致。*
 
 [English](./README.md) | 简体中文
 
-**极简导览**：[60 秒真实示例](#60-秒看懂一次真实迭代闭环) · [快速开始与实操教程](#快速开始与五分钟实操教程) · [常见报错速查](#常见门禁报错与一步排障速查) · [Living Blueprint](#living-blueprintskills-在目标项目中维护的知识结构) · [四个 Skills](#四个-skills-的使用协议任务路由三级变更与写入权限) · [可选工程护栏](#可选工程护栏由宿主环境执行)
+**快速导览**：[快速开始](#快速开始) · [日常极简命令速查](#日常极简-docware-命令速查) · [60 秒迭代示例](#60-秒看懂一次真实迭代闭环) · [项目知识结构](#living-blueprint-与三层知识目录结构) · [四个 Skills 协议](#四个-skills-的路由三级分流与写入权限) · [门禁回执与报错速查](#可选契约门禁提交回执与排障速查) · [安装与兼容参考](#高级安装多仓拓扑与兼容性参考)
 
-Docware 是面向现有 AI Coding Agent 的**四个可组合 Skills 集合**。四个 Skills 指导宿主 Agent 审计代码库、把已确认的软件知识整理为目标项目内的 Living Blueprint、依据它规划变更，并实施与验证代码。Docware 不提供自己的 Agent、模型运行时、上下文管理器、任务调度器、数据库服务或 Dashboard；推理、工具调用、执行与编排均由宿主 Agent 及其原生工具承担。
+Docware 是面向现有 AI Coding Agent 的**四个可组合 Skills + 极简 `docware` 命令行工具**（纯本地 Markdown + Python 标准库，零后台常驻进程、零第三方依赖）。它不提供自有 Agent 运行时、调度器或数据库，所有推理与工具执行均由宿主 Agent 原生承担。
 
-当团队或个人使用 AI Coding Agent 开发软件时，真正定义产品的知识——业务规则、边界裁决、接口契约、缺陷修正依据与验收标准——极易散落在聊天窗口、过时 PRD、提交说明与个人记忆中。每一次新开 Agent 会话都像「失忆接盘」，随时可能破坏未成文的业务不变量。
+使用多款 Coding Agent 开发项目时，业务规则、踩坑红线与未完任务极易散落在聊天窗口和各家工具的私有记忆目录中，换一个窗口就像“失忆接盘”。Docware 用**三层渐进式结构**解决这一问题，同时确保**日常改代码零繁琐折腾**：
 
-Docware 将交付物与 Skills 在目标项目中维护的产物明确分开：四个 Skills 才是产品交付；Living Blueprint 是目标仓库内的文档结构；辅助脚本只服务安装、初始化、检查、打包和可选 Git/CI 护栏。
-
-| 层次 | 在 Docware 中的角色 | 核心载体 |
+| 治理层级 | 仓库载体 | 日常使用频率与职责 |
 | :--- | :--- | :--- |
-| **1. 核心交付物** | 面向现有 Coding Agent 的四个可组合 Skills：审计、折叠、规划、执行。 | docware-audit · docware-fold · docware-plan · docware-exec |
-| **2. 项目侧知识文档结构** | Skills 指导宿主 Agent 在目标仓库中维护的 Markdown 文档结构，不是 Docware 独立服务或运行时。 | **Living Blueprint**（四个活跃层 + 只读历史归档） |
-| **3. 可选辅助工具** | 轻量安装、初始化、结构校验、打包工具，以及可选 Git/CI 护栏；不替代宿主 Agent 的原生能力。 | 安装器 · Python 脚本 · 可选 L1-L3 护栏 |
+| **Tier 1 · 跨 Agent 共享热记忆** | `MEMORY.md`（`<= 8 KB`）+ `docs/memory/` | **每轮自动写穿**：接管 Claude Code、Gemini、Codex、Antigravity、Cursor、Kiro、WorkBuddy 等宿主私有记忆，超 20 条或超 8 KB 自动按月归档，换任何 Agent 零失忆接手。 |
+| **Tier 2 · 日常在途任务规格** | `docs/specs/INDEX.md` + `SPEC-*.md` | **多轮特性拉扯**：在 `draft -> in_progress -> verified` 状态间自由迭代，**免除每轮对话都折叠蓝图或登记提交回执的负担**。 |
+| **Tier 3 · 活态工程蓝图与物理门禁** | `blueprint/01..04` + 可选 Git/CI 门禁 | **里程碑定型封存**：仅在特性验收定型（`verified -> folded`）或变更业务不变量/高危单向门时原地折叠，在本地 Commit 与 CI 拦截未申报源码漂移、未映射新文件与破坏性 DDL。 |
 
 *注：`README.zh-CN.md` 与 `README.md` 作为同一份产品定义的双语镜像同步维护，保持参数、能力范围与边界承诺完全一致。*
 
-## 60 秒看懂一次真实迭代闭环
+## 快速开始
 
-假设你对 Coding Agent 说：*「把未支付订单的允许取消时间从 30 分钟缩短到 15 分钟，取消后立即释放预占库存。」*
-
-没有 Docware 时，Agent 会自行猜测未说明的边界条件，直接去代码里改常量，旧需求文档仍写着 `30 分钟`，修改依据留在今天的聊天窗口里。下周新开一个会话，另一个 Agent 读到旧文档，又把代码「修」回了 `30 分钟`。
-
-使用 Docware（默认 `solo` 单人直通模式）：
-
-1. **先核对业务歧义，再原地折叠规范意图（`docware-fold`）**：先比对第一层既有规则，发现未明确的业务语义（*「15 分钟从下单起算还是支付失败起算？已进入支付回调中的订单能否取消？存量未结订单是否追溯适用？」*）先向你确认，**绝不自行脑补业务规则**。确认后将 `01-活态产品终态书/` **原地更新**为 `15 分钟`（零历史补丁废话），同时在 `02-认知演进与避坑账本/` 记录被替代的 `30 分钟` 旧规、变更日期与业务原因。
-2. **锁定确定性契约（`docware-plan`）**：在 `03-确定性契约与验收标尺/` 锁定 `POST /orders/{id}/cancel` 超时返回 `409 ORDER_CANCEL_WINDOW_EXPIRED`、状态跃迁 `PENDING_PAYMENT -> CANCELLED` 及完整五列判据 `**AC-04**`，在 `04-实时构建状态快照/` 生成演进卡 `MIG-04` 并跑通 `check_blueprint_health.py`（`exit 0`）。
-3. **受控实现与证据封存（`docware-exec` -> `docware-fold`）**：按契约修改代码与单测，跑通仓库测试（`exit 0`）与 `check_blueprint_health.py`（`exit 0`），将精确测试命令与退出码回写第四层封存 `**AC-04**`。
-4. **下周新会话零聊天记录接管**：无论换用 Claude Code、Codex、Antigravity、Cursor 还是 Copilot，新会话从 `AGENTS.md -> Living Blueprint` 即可直接读到现行 `15 分钟` 规则、`30 分钟` 退役依据、精确的 `409` 错误契约以及验证 `AC-04` 的实测锚点。
-
-## 快速开始与五分钟实操教程
-
-**交付形态与环境要求**：Docware 是纯本地、零后台常驻进程、零第三方依赖的 **4 套 Markdown Agent Skills + Python 标准库辅助脚本**（无需 `pip install` 或 `npm install`）。
-- **Python**：最低兼容 `3.9+`（仅依赖 Python 标准库）。
-- **Git**：启用可选 `L2/L3` 合并树物理门禁时要求 `Git 2.38+`。
+**环境要求**：`Python 3.9+`（仅用标准库，无需 `pip install` 或 `npm install`）；启用可选 `L2/L3` 合并树物理门禁时要求 `Git 2.38+`。
 
 ```bash
-# 环境自检与获取仓库
-python3 --version && git --version
-git clone https://github.com/<你的用户名>/docware.git
+git clone https://github.com/Digital-Teammates/docware.git
 cd docware
 ```
 
-### 路径 A：5 秒免配置本地沙盒实测（无需启动 AI Agent）
+### 第 1 步：两条命令完成本机安装与项目接入
 
-首次接触项目时，可直接运行内置的 [InvoiceHub 可复现集成演示](./examples/invoice-hub/README.md)，在临时隔离 Git 沙盒中自动走完「5 轮代码与契约同步演进 + 契约常量漂移拦截 + 启动路径破坏性删表拦截」全流程：
+```bash
+# 1. 本机装一次：自动把 4 个 Skills 装入本机已检测到的所有 Agent，并生成全局 `docware` 命令（~/.local/bin/docware）
+./install.sh
+
+# 2. 进入你的项目，一条命令接入（自动识别中/英文、同步多 Agent 规则桥接 + MEMORY.md + 宿主记忆薄指针 + 内嵌 blueprint/）
+cd /path/to/your/repo
+docware init                  # 完整接入（加 --gates 可同步开启 Git pre-commit 与 CI 门禁）
+# 或：docware init --lite     # 轻量接入（仅开启跨 Agent 共享 MEMORY.md + docs/specs/，暂不建四层蓝图）
+# 或直接在 docware 目录执行：./install.sh /path/to/your/repo --init
+```
+
+### 第 2 步：在任意 Coding Agent 中直接说自然语言
+
+打开项目目录下的任意 AI Coding Agent，**日常开发无需手敲底层脚本**：
+
+1. **存量项目首次只读摸底（触发 `docware-audit`，零文件修改）**：
+   ```text
+   请按仓库规约只读审计当前项目：识别实际运行形态与最低兼容环境版本，摸清现行代码、散落文档与私有记忆的冲突，并给我拍板清单。
+   ```
+2. **确认裁决并对齐基线（触发 `docware-fold`）**：
+   ```text
+   以当前运行代码行为为准，启用物理 Git/CI 门禁与真实测试门禁，将旧散落文档归档至第 99 层，补齐契约映射与根 README 快速开始教程，并通过健康巡检。
+   ```
+3. **日常演进与跨 Agent 接力（自动三档分流）**：
+   - **修小 Bug / 内部重构**：直接提需求，Agent 走五条件轻量通道改码并自动写穿 `MEMORY.md`，零蓝图折叠开销。
+   - **新特性多轮设计**：让 Agent 在 `docs/specs/` 建在途规格书推进实现，里程碑验收通过后再折入 `blueprint/`。
+   - **换另一个 Agent 接手**：新开会话直接说 `“继续推进当前在途任务并跑通验证门禁”`（自动读取 `MEMORY.md` 与 `docs/specs/INDEX.md`，常规任务严禁读取 `99-*` 冷归档）。
+
+### 5 秒免配置沙盒实测（无需启动 AI Agent）
+
+想在不碰任何现有仓库的前提下先验证门禁效果，可直接运行内置的 [InvoiceHub 可复现集成演示](./examples/invoice-hub/README.md)，在临时隔离 Git 沙盒中自动跑完「5 轮契约演进 + 常量漂移拦截 + 启动删表拦截」：
 
 ```bash
 python3 examples/invoice-hub/run_demo.py
+# 预期输出包含 "evolution_rounds_passed": 5, "contract_drift_blocked": true, "overall": "PASS"
 ```
 
-看到如下输出即代表本机环境与全部核心门禁工作正常：
+## 日常极简 `docware` 命令速查
 
-```json
-{
-  "evolution_rounds_passed": 5,
-  "contract_drift_blocked": true,
-  "startup_destructive_ddl_blocked": true,
-  "overall": "PASS"
-}
-```
-
-### 路径 B：在真实项目中配合 AI Coding Agent 端到端实操
-
-#### 第 1 步：将 Docware 安装到你的目标代码仓
+平时直接跟 Agent 对话即可；需要自己在终端看状态、记红线或打回执时，在项目目录内直接用零参数负担的 `docware` 命令：
 
 ```bash
-# 安装 4 个 Skills 与 L1 多 Agent 启动路由（若希望一步装好 Git pre-commit 与 CI 门禁，可在初始化蓝图后加 --install-gates）
-./install.sh -p /path/to/your/repo -a agy,claude,codex,cursor --lang zh
-
-# （可选纯命令行方式）直接初始化内嵌 Living Blueprint 并执行首次健康巡检；
-# 也可跳过此步，在下一步直接让 Coding Agent 先做代码审计再自动初始化
-python3 skills/docware-fold/scripts/init_blueprint.py \
-  --root /path/to/your/repo/blueprint \
-  --topology embedded \
-  --lang zh \
-  --name "MyService" \
-  --write-thin-pointers
-python3 /path/to/your/repo/blueprint/scripts/check_blueprint_health.py
+docware                                      # 查看当前热记忆、>14 天陈旧提示与活跃在途 Spec（等同 docware boot）
+docware focus "推进支付回调幂等改造"            # 更新当前唯一主线焦点
+docware note "异步任务必须携带幂等键"           # 一句话记踩坑红线/业务裁决（写穿 MEMORY.md 并刷新已接入宿主指针）
+docware log "完成幂等队列实现并通过单元门禁"      # 一句话记本轮进展（超 20 条或 8 KB 自动归档至 docs/memory/）
+docware spec "异步重试幂等队列设计"             # 新建并登记 in_progress 在途 Spec（免折入蓝图）
+docware spec done SPEC-20261216-异步重试幂等队列设计  # 标记为 verified（里程碑折入蓝图后执行 docware spec fold）
+docware check                                # 一键校验 MEMORY.md <=8KB、Spec 索引一致性与四层蓝图健康度
+docware receipt "内部重构不改对外契约" --cmd "pytest -q"  # 自动定位蓝图并生成、暂存 Git 提交对账回执
 ```
 
-#### 第 2 步：在你的 Coding Agent（Claude Code / Codex / Antigravity / Cursor）中复制发送提示词
+## 60 秒看懂一次真实迭代闭环
 
-在 `/path/to/your/repo` 打开你的 AI Coding Agent，按真实生命周期直接发送以下提示词：
+假设你对 Agent 说：*“把未支付订单的允许取消时间从 30 分钟缩短到 15 分钟，取消后立即释放预占库存。”*
 
-1. **首轮接管只读审计（触发 `docware-audit`，零文件改动）**：
-   ```text
-   请按仓库规约接管并只读审计当前项目：识别项目实际运行形态与最低兼容环境版本，摸清现行代码与既有文档的所有冲突，并给我有界拍板清单。
-   ```
-2. **确认业务裁决并完成建档（触发 `docware-fold`）**：
-   ```text
-   按你的审计拍板如下：以当前运行代码行为为准，采用 embedded 中文活态蓝图，启用物理 Git/CI 门禁与真实测试门禁。请完成蓝图初始化、旧散落文档归档至第 99 层、契约映射、面向人类使用者的根 README 快速开始教程更新，并通过健康巡检后提交基线。
-   ```
-3. **日常需求与契约演进（自动串联 `Fold -> Plan -> Exec -> Fold` 与单向门保护）**：
-   ```text
-   新需求：将未支付订单的自动取消窗口从 30 分钟缩短为 15 分钟，并同步更新契约、验收单测、对账回执与 README 说明后提交。（若触及 auth/ 或 migrations/ 等高风险单向门路径，Agent 会自动停机挂起待你批准具体 scope 后再施工。）
-   ```
-4. **下周新开会话（或换另一个 Agent 工具）零上下文接管**：
-   ```text
-   请按项目蓝图规约查看第四层当前断点与待办卡片，继续推进下一项功能并跑通全部验证门禁。（新会话无需历史聊天记录，且常规任务严禁读取第 99 层冷归档。）
-   ```
+1. **先澄清歧义，再原地折叠终态（`docware-fold`）**：比对第一层既有规则，先向你确认未说明的边界（*“从下单起算还是支付失败起算？支付回调中能否取消？存量未结订单是否追溯？”*），绝不自行脑补。确认后将 `01-活态产品终态书/` 原地更新为 `15 分钟`，并在 `02-认知演进与避坑账本/` 记录被替代的 `30 分钟` 旧规与原因。
+2. **锁定确定性契约（`docware-plan`）**：在 `03-确定性契约与验收标尺/` 锁定 `POST /orders/{id}/cancel` 超时返回 `409 ORDER_CANCEL_WINDOW_EXPIRED`、状态跃迁及五列判据 `**AC-04**`，在 `04-实时构建状态快照/` 生成 `MIG-04` 并通过 `docware check`。
+3. **受控实现与证据封存（`docware-exec` -> `docware-fold`）**：按契约改码补测，跑通测试与健康巡检，将实测命令与退出码回写第四层封存 `**AC-04**`，同步刷新 `MEMORY.md`。
+4. **跨会话零聊天记录接管**：下周无论换用哪款 Agent，从 `MEMORY.md`、`AGENTS.md` 与 `blueprint/` 即可准确读到现行 `15 分钟` 规则、`30 分钟` 退役依据与 `AC-04` 实测锚点。
 
 ### 目标项目的“三面同源、人机分流”文档定位
 
-接入 Docware 后，目标仓库不堆砌重复的 `docs/DEVELOPER_GUIDE.md` 或多份增量补丁文档，而是保持三面清晰分工、单一事实源：
+接入 Docware 后，目标仓库不堆砌重复的 `docs/DEVELOPER_GUIDE.md` 或增量补丁文档，保持三面单一事实源：
 
-| 文档载体 | 主要读者 | 核心承载内容 | 防脑裂与维护边界 |
+| 文档载体 | 主要读者 | 核心承载内容 | 防脑裂边界 |
 | :--- | :--- | :--- | :--- |
-| **`README.md`**（仅超长时拆出 `docs/USER_GUIDE.md`） | **人类使用者、评估者、新成员** | 明确运行形态（库 / CLI / HTTP 服务）、环境要求、**可一键复制跑通的快速开始示例**、直白表述的**当前实际生效业务规则与权限表**、常见报错排查 | 不泄漏未获批的 `MIG-xx` 在途目标或内部门禁术语；在 `docware-fold` 收尾时与代码同步核验 |
-| **`AGENTS.md`**（及 IDE 桥接文件） | **AI Coding Agent** | 启动路由薄指针、五条件三级分流、第 99 层冷归档禁读红线、门禁命令 | 仅服务 Agent 路由，普通使用者无需阅读即可使用软件 |
-| **`blueprint/01..04`** | **架构师、开发者、AI Agent** | 第一层存纯业务终态；第二层存决策取舍与红线；**第三层直接承担开发者架构、模块分布、接口契约与五列 `AC-xx` 标尺**；第四层存 `MIG-xx` 在途卡与对账回执 | 唯一规范与架构真源；第九十九层仅做退役冷归档 |
+| **`README.md`**（仅超长时拆出 `docs/USER_GUIDE.md`） | **人类使用者、评估者、新成员** | 运行形态（库 / CLI / 服务）、环境要求、**可一键复制跑通的快速开始**、当前实际生效业务规则与排障速查 | 不泄漏未获批的 `MIG-xx` 在途目标或内部门禁术语；收尾时与代码同步核验 |
+| **`AGENTS.md` + `MEMORY.md` + `docs/specs/`** | **AI Coding Agent（跨宿主统一记忆）** | `AGENTS.md` 负责启动路由；`MEMORY.md`（`<= 8 KB`）接管宿主私有记忆写穿；`docs/specs/INDEX.md` 管理在途规格（`draft -> in_progress -> verified -> folded`） | 超限流水自动轮转至 `docs/memory/CHANGELOG-YYYY-MM.md`，日常提交零回执摩擦 |
+| **`blueprint/01..04`** | **架构师、开发者、AI Agent** | 第一层纯业务终态；第二层取舍与红线；**第三层架构基线、接口契约与五列 `AC-xx` 标尺**；第四层 `MIG-xx` 演进卡与回执 | 仅在里程碑定型或业务/契约变更时原地折叠；第九十九层仅做退役冷归档 |
 
+## Living Blueprint 与三层知识目录结构
 
-## v1.5.0 契约映射与提交回执
-
-启用可选 L2/L3 门禁后，代码变更必须与项目侧契约映射完成对账。这是明确的治理步骤，不能用聊天总结代替：
-
-- `contract-map.json` 将已确认契约映射到源码路径、文档锚点、验收编号，以及可选的源码断言。
-- `reconciliation.json` 是只追加的证据账本。每条回执记录精确变更路径、明确的 disposition 与 reason、验证证据，以及本次更新的文档锚点。
-- `record_receipt.py` 自动收集暂存路径、检查新增源码是否命中 `code_globs` 或 `exclude_globs`，并追加回执。它不会替人决定业务分类或理由。
-
-在目标项目安装可选门禁：
-
-```bash
-./install.sh -p /path/to/your/repo -a agy,claude,codex,cursor --lang zh --install-gates
+```text
+<repo>/                              # 受管代码仓根目录
+├── MEMORY.md                        # Tier 1：<=8KB 跨 Agent 共享热记忆（接管宿主私有记忆写穿）
+├── docs/
+│   ├── memory/CHANGELOG-YYYY-MM.md  # 自动轮转的按月历史交接冷归档
+│   └── specs/                       # Tier 2：日常在途任务规格书（INDEX.md + SPEC-YYYYMMDD-*.md）
+└── blueprint/                       # Tier 3：四层活态工程蓝图（并列多仓模式下为独立 <Project>-Blueprint/）
+    ├── blueprint.manifest.json      # 工程拓扑（embedded|standalone）、协作模式（solo|team）与门禁配置
+    ├── AGENTS.md                    # 蓝图根规约（内嵌模式下代码仓根 AGENTS.md 维护受控路由块）
+    ├── 01-活态产品终态书/            # 第一层：纯自然语言描述当前生效产品行为与术语（零代码/零表名）
+    ├── 02-认知演进与避坑账本/        # 第二层：被替代旧规、否决方案原因与实战避坑红线
+    ├── 03-确定性契约与验收标尺/      # 第三层：技术基线、状态机、接口契约、五列 AC-xx 与 contract-map.json
+    ├── 04-实时构建状态快照/          # 第四层：<=100 行焦点看板、AC 封存表、MIG-xx 卡与 reconciliation.json
+    ├── 99-历史归档与过程留痕/        # 第九十九层：退役文档冷归档区，常规任务严禁打开或读取
+    └── scripts/
+        ├── docware_cli.py               # 统一极简命令行入口（聚合 init/boot/note/log/spec/check/receipt）
+        ├── manage_memory.py             # 跨 Agent 热记忆 8KB 轮转、宿主记忆指针同步与在途 Spec 引擎
+        ├── check_blueprint_health.py    # 结构完备性、8KB 上限、AC 深度校验、影子文档与单向门检查器
+        ├── record_receipt.py            # 绑定父提交 SHA 与暂存路径的对账回执生成器
+        └── install_gates.py             # 可选 L2 Git pre-commit 钩子与 L3 多提交 CI 门禁安装器
 ```
 
-代码暂存后生成回执：
+- **三种工程事实防静默覆写**：当**规范意图（第一层）**、**工程契约（第三层）**与**运行事实（代码实测 `runtime_verified` vs 静态读码 `static_code_read_only`）**出现冲突或业务边界未定义时，统一暴露为每轮不超过 5 题的 **Ruling Card（有界拍板卡）**，人工裁决后再原地折叠或修码，严禁静默覆盖。
+- **终态干净 + 替代留痕**：第一层原地改写零历史补丁噪音；凡替换既有规则，同步在第二层记录被替代旧规、原因与日期，并在第四层保留最近 5 次折叠摘要。
+
+## 四个 Skills 的路由、三级分流与写入权限
+
+### 1. 生命周期路由与五条件轻量通道
+
+- **三条主干路径**：
+  - **存量接管**：`docware-audit`（只读摸底 + 拍板卡）-> `docware-fold`（初始化蓝图；缺可运行测试时加 `--require-smoke-gate` 生成 `MIG-00`）。
+  - **功能与契约演进**：（涉第一层变化先 `docware-fold`）-> `docware-plan` -> `docware-exec` -> `docware-fold`。
+  - **缺陷与漂移校准**：（归因存疑先 `docware-audit`）-> `docware-fold` -> `docware-plan` -> `docware-exec` -> `docware-fold`。
+- **三级变更分流**：
+  - **轻量变更（Lightweight）**：免建 `MIG-xx` 卡，直接改码过门禁并写穿 `MEMORY.md`，但**必须同时满足全部 5 条红线**：(1) 零第一层业务规则/权限/术语变更；(2) 零第三层接口/状态机/`AC-xx` 变更；(3) 不改变既有 `AC-xx` 覆盖的可观测行为边界（如鉴权默认分支、异常语义、缓存过期）；(4) 仅限单仓局部修改；(5) `ACMRD` 增删改移路径均不命中 `one_way_door_patterns`（默认含 `migrations/`、`alembic/`、`prisma/migrations`、`DROP TABLE`、`ALTER TABLE`、`auth/`、`security/`）。
+  - **标准变更（Standard）**：`docware-plan` 锁第三层契约与五列 `AC-xx` -> `docware-exec` 实现验证 -> `docware-fold` 证据封存。
+  - **高风险变更（High-Risk）**：建 `MIG-xx` 卡 + 契约先行双波次（Wave 1 生产者导出契约后 Wave 2 消费者开工）及/或第四层**按卡具体路径范围单向门人工批准**（`approved_by_human(@owner, YYYY-MM-DD, scope: auth/rbac.py)`，`scope` 严禁无字面锚点的全局通配）。
+
+### 2. 写入权限矩阵与熔断协议
+
+| 蓝图目标层 | 唯一授权写入者 | 关键约束 |
+| :--- | :--- | :--- |
+| **第一层 / 第二层 / 第九十九层** | **仅 `docware-fold`** | `Audit`、`Plan`、`Exec` 严格只读（且常规任务严禁读取第九十九层） |
+| **第三层（确定性契约与验收标尺）** | `docware-fold` / `docware-plan` | 业务转向由 `Fold` 同步；既定业务边界内的技术契约与五列 `AC-xx` 由 `Plan` 锁定 |
+| **第四层（实时构建状态快照）** | `docware-plan` / `docware-exec` / `docware-fold` | `Plan` 定义卡片依赖；`Exec` 持久化门禁尝试记录；**`Fold` 负责最终 `AC-xx` 实测封存** |
+
+- **交接与熔断铁律**：任何修改蓝图的阶段交接前必须让 `check_blueprint_health.py` 退出 `0`。外部环境缺失立即报 `blocked_by_env`（第 0 次停机不扣重试）；同一确定性门禁连续修复 2 次仍失败则锁定 `circuit_broken`；恢复执行严禁删日志归零，必须追加包含 `original_failing_gate`、`prior_root_cause`、`new_strategy`、`reset_approved_by` 的 `circuit_reset` 记录。
+
+## 可选契约门禁、提交回执与排障速查
+
+启用可选 L2/L3 物理门禁后（`docware init --gates` 或 `./install.sh /path/to/repo --init --install-gates`），源码与规范文档提交会与第三层 `contract-map.json` 和第四层只追加账本 `reconciliation.json` 对账（`MEMORY.md` 与 `docs/specs/` 日常更新默认豁免回执摩擦）：
 
 ```bash
-python3 /path/to/your/repo/blueprint/scripts/record_receipt.py \
-  --root /path/to/your/repo/blueprint \
-  --repo /path/to/your/repo \
-  --disposition no_doc_impact \
-  --reason "仅内部重构，外部可观察行为没有变化。" \
-  --verify-cmd "python3 -m unittest discover -s tests"
+# 暂存本次变更文件后，一条命令执行验证并自动写入、暂存提交回执（默认 no_doc_impact；传 --doc 自动设为 docs_updated）
+git add -A
+docware receipt "内部重构，外部可观察行为不变" --cmd "python3 -m unittest discover -s tests"
+
+# 若同步更新了蓝图规范章节或指定了特定分类（no_doc_impact | code_updated | docs_updated | docs_only | ruling_pending）：
+docware receipt "订单取消窗口缩短至 15 分钟" \
+  --type docs_updated \
+  --doc "01-活态产品终态书/00-产品全景与核心原则.md" \
+  --cmd "python3 -m unittest discover -s tests"
 ```
 
-`disposition` 和 `reason` 必须显式选择。可以重复传入 `--verify` 添加证据引用，重复传入 `--verify-cmd` 执行验证命令（退出码必须为 `0`），并对每个发生变化的规范蓝图锚点传入 `--docs-updated`。新增源码未映射时，必须先通过 `docware-plan` / `docware-fold` 更新 `code_globs` 或 `exclude_globs`，不能等提交时才绕过门禁。
-
-### 本地 L2 与 CI L3 的职责边界
-
-- **L2 本地门禁**检查当前暂存增量。普通提交的回执必须与该提交的变更路径精确一致。有冲突的合并在人工解决后，检查器比较 Git 自动合并树与解决后的暂存树，只要求为代码/规范文档的解决增量提供独立回执，并将 `base_commit` 绑定到合并提交的第一父 SHA。若只冲突 `reconciliation.json`，应合并双方回执账本，不重复创建业务回执。
-- **自动合并钩子转发**也有专门处理：Git 运行 `pre-merge-commit` 时可能尚未写出 `MERGE_HEAD`。若仓库钩子链将其转发到 `pre-commit`，Docware 会识别 `GIT_REFLOG_ACTION=merge ...`，比较自动合并树与暂存树，避免把多提交分支误判成单次普通提交。
-- **L3 CI 门禁**逐提交检查完整 PR 或 Push 区间。`git commit --no-verify` 只能绕过本地 Hook，不能绕过受保护分支上的必需 CI 状态检查。应开启 Required Status Checks 与人工评审。
-
-合并树校验要求 **Git 2.38 或更新版本**。破坏性迁移还必须具备有效、按路径限定的人类审批，以及 `data_preservation`、`idempotency`、`rollback_plan` 三项恢复证据。`--run-gates` 使用 `shell=False` 执行配置的 argv 数组，不会把未经拆分的 shell 命令字符串变成可信命令。注意：这些门禁实际运行在各受管仓库的当前工作树，而不是临时物化的 Git 暂存快照。若同一文件存在部分暂存，测试可能读到未暂存内容；不能将其结果当成暂存版本的验证证据，应先把该文件完整暂存。
+- **L2 本地钩子 vs L3 CI 门禁（要求 `Git 2.38+`）**：L2 `pre-commit` 校验当前暂存增量（自动识别 `MERGE_HEAD` 与 `GIT_REFLOG_ACTION=merge` 合并树，无冲突自动合并免重复回执，手工解冲突仅需为解决增量打回执；注意 `--run-gates` 以 `shell=False` 在当前工作树执行配置的 argv 数组，避免部分暂存导致工作树与暂存区不一致）。L3 GitHub Actions 逐提交校验完整 PR / Push 区间，防止本地 `--no-verify` 绕过分支保护。
 
 ### 常见门禁报错与一步排障速查
 
 | 门禁报错代码 | 直白含义 | 一步解决方法 |
 | :--- | :--- | :--- |
-| `[CODE_DOC_SYNC_REQUIRED]` / `[DOC_CODE_SYNC_REQUIRED]` | 本次暂存的代码或规范文档变更尚未登记匹配当前父提交 SHA 与精确变更路径的对账回执 | 先 `git add` 完整暂存本次变更文件，再运行 `record_receipt.py` 显式填写 `--disposition`、`--reason` 与 `--verify-cmd` |
-| `[UNMAPPED_NEW_CODE_FILE]` | 新增的源码文件既未归属任何契约的 `code_globs`，也未列入 `exclude_globs` | 在第三层 `contract-map.json` 中将该新路径纳入对应契约的 `code_globs`（或确属非业务辅助文件时加入 `exclude_globs`）并一并暂存 |
-| `[CONTRACT_ASSERTION_DRIFT]` | 源码常量或关键片段违背了已确认契约（`authority: confirmed` 且 `aligned`）的 `source_assertions` | 若属误改代码，恢复对应实现；若属合法业务变更，先经 `docware-fold` / `docware-plan` 同步更新蓝图描述、契约断言与回执 |
-| `[ONE_WAY_DOOR_BLOCKED]` | 增删改移了 `auth/`、`security/`、`migrations/`、`DROP/ALTER TABLE` 或受保护 CI 工作流，但缺少人工按路径范围批准 | 请负责人确认风险后，在第四层对应活跃 `MIG-xx` 卡写入具体路径锚点批准（如 `approved_by_human(@owner, 2026-12-13, scope: auth/rbac.py)`） |
-| `[BOOT_PATH_DESTRUCTIVE_DDL]` / `[MIGRATION_DATA_PRESERVATION_MISSING]` | 在常规启动 `schema.sql` 中写了删表/删列语句，或一次性破坏性迁移卡缺少数据保全三要素 | 将破坏性 DDL 移至 `migrations/` 一次性脚本，并在已获批的 `MIG-xx` 卡补齐非空的 `data_preservation`、`idempotency` 与 `rollback_plan` |
-| `[GIT_CHECK_ERROR] ... Git 2.38+` | 本机或 CI Runner 的 Git 版本低于 `2.38`，无法执行无损合并树比对 | 将 Git 升级至 `2.38` 或更高版本（`git --version`）后重试 |
+| `[CODE_DOC_SYNC_REQUIRED]` / `[DOC_CODE_SYNC_REQUIRED]` | 暂存的代码或蓝图变更缺少匹配当前 `HEAD` 父提交与精确路径的对账回执 | 完整 `git add` 本次变更后运行 `docware receipt "变更原因" --cmd "测试命令"`（纯文档改动加 `--type docs_only`） |
+| `[UNMAPPED_NEW_CODE_FILE]` | 新增源码文件既未归属任何契约的 `code_globs`，也未列入 `exclude_globs` | 在第三层 `contract-map.json` 将新路径加入对应契约的 `code_globs`（或非契约辅助文件加入 `exclude_globs`）并一并暂存 |
+| `[CONTRACT_ASSERTION_DRIFT]` | 源码违背了已确认契约（`confirmed` + `aligned`）的 `source_assertions` 断言 | 属误改则恢复代码；属合法业务演进则经 `docware-fold` / `docware-plan` 同步更新蓝图、断言与回执 |
+| `[ONE_WAY_DOOR_BLOCKED]` | 增删改移了 `auth/`、`security/`、`migrations/`、`DROP/ALTER TABLE` 或受保护 CI 工作流且缺按路径批准 | 经负责人确认后，在第四层活跃 `MIG-xx` 卡写入具体路径批准（如 `approved_by_human(@owner, 2026-12-16, scope: auth/rbac.py)`） |
+| `[BOOT_PATH_DESTRUCTIVE_DDL]` / `[MIGRATION_DATA_PRESERVATION_MISSING]` | 在启动 `schema.sql` 写了删表/清空语句，或一次性破坏性迁移卡缺恢复三要素 | 将破坏性 DDL 移至 `migrations/` 一次性脚本，并在已批 `MIG-xx` 卡补齐 `data_preservation`、`idempotency`、`rollback_plan` |
+| `[MEMORY_SIZE_LIMIT]` / `[UNINDEXED_SPEC_FILE]` | `MEMORY.md` 超过 `8192` 字节，或 `docs/specs/` 存在未登记入 `INDEX.md` 的文件 | 运行 `docware log "归档整理"` 自动轮转超限流水，或运行 `docware spec "<标题>"` 登记在途规格书 |
+| `[GIT_CHECK_ERROR] ... Git 2.38+` | 本机或 CI Runner 的 Git 低于 `2.38`，无法执行无损合并树比对 | 升级 Git 至 `2.38+`（`git --version`）后重试 |
 
-## Living Blueprint：Skills 在目标项目中维护的知识结构
+## 工程护栏边界与效果度量
 
-```text
-<Project>-Blueprint/                 # 或单仓内嵌模式下的 <repo>/blueprint/
-├── blueprint.manifest.json          # 工程拓扑、collaboration_mode (solo|team)、受管仓与门禁阈值
-├── AGENTS.md                        # 蓝图根规约（内嵌模式下代码仓根目录放置 <=30 行薄指针 ../AGENTS.md）
-├── 01-活态产品终态书/                # 第一层：纯自然语言描述当前生效产品行为与统一术语（零代码/零表名）
-├── 02-认知演进与避坑账本/            # 第二层：被替代旧规、否决方案原因与实战红线（保留历史决策追溯）
-├── 03-确定性契约与验收标尺/          # 第三层：技术栈基线、交互骨架、领域状态机、接口契约与五列 AC-xx 矩阵
-├── 04-实时构建状态快照/              # 第四层：<=100 行焦点看板、四列 AC 封存表与 MIG-xx 演进卡
-├── 99-历史归档与过程留痕/            # 第九十九层：退役文档冷归档区，常规任务严禁打开读取或作为现行依据
-└── scripts/
-    ├── check_blueprint_health.py    # L2 结构完备性、AC 表格深度校验、影子文档与按卡范围单向门检查器
-    ├── install_gates.py             # 可选 L2 Git pre-commit 钩子与 L3 多提交 CI 门禁安装器
-    └── record_receipt.py            # embedded / standalone 蓝图的暂存路径回执辅助工具
-```
+- **协作模式与四类验证分离**：默认 `solo` 单人直通模式；按需开启 `team` 模式时 Docware 仅定义卡片归属与回执格式，Worker 与 Worktree 调度完全由宿主平台原生承担。验证职责拆分为四类：**结构完整性**（`check_blueprint_health.py`）、**契约一致性**（Schema 导出与消费端类型校验）、**知识语义质量**（`Audit/Plan` + 人工拍板）与**运行符合度**（代码仓真实测试套件）。
+- **`L1-L3` 三级约束诚实边界**：
+  - **L1（`AGENTS.md` + 17 类 Agent 原生规则桥接）**：非破坏式维护根 `AGENTS.md` 受控块、`@./AGENTS.md` 原生导入（`CLAUDE.md`、`GEMINI.md`）、共享指引块（`.github/copilot-instructions.md`、`.trae/rules/project_rules.md`）与独立规则文件（Cursor、Windsurf、Kiro、WorkBuddy、Cline、Roo、Kilo、Continue、CodeBuddy、Qoder、通义灵码、文心快码），内置事务回滚与 `.agents/.docware-install.json` 手改保护（属提示词软引导）。
+  - **L2（本地 `pre-commit` Fail-Closed 门禁）**：正常 `0` / 违规 `1` / 异常 `2`，拦截 `ACMRD` 全量违规与全局通配作弊（本地可被 `--no-verify` 跳过，不验证审批人真实身份）。
+  - **L3（`.github/workflows/docware-blueprint-gate.yml` + 分支保护）**：覆盖 PR、多提交 Push 与零增量分支（`standalone` 模式通过 `vars.DOCWARE_BLUEPRINT_REPO` 检出蓝图仓，缺失检查器硬失败退出 `2`）；生产环境应配合 GitHub Required Reviews 与 `CODEOWNERS` 绑定真实身份审批。
+- **精益六环追溯与双核心指标**：通过 `**AC-xx**` + `MIG-xx` 串联「裁决来源 $\rightarrow$ 第一层业务终态 $\rightarrow$ 第三层契约与五列 `AC-xx` $\rightarrow$ 代码提交 SHA $\rightarrow$ 门禁 `exit 0` $\rightarrow$ 第四层封存」，核心度量 **蓝图闭环验收交付率** 与 **跨会话无损接管成功率**（统计口径与盲测协议见 [METRICS.md](./METRICS.md)）。
 
-### 三种工程事实与冲突裁决机制
+## 高级安装、多仓拓扑与兼容性参考
 
-真实软件工程中同时存在三种事实，且随时可能产生偏差：
-
-- **规范意图（第一层）**：产品按业务定义**应该**做什么。
-- **工程契约（第三层）**：状态机、接口字段与五列 `AC-xx` 判据规定系统**如何实现与验收**。
-- **运行事实（代码与测试）**：当前代码库在真实运行中**实际**表现出的行为（审计时严格区分 `runtime_verified` 实测证据与 `static_code_read_only` 静态读码推演）。
-
-当**运行事实**与**蓝图描述**不一致，或新需求存在未确认的业务边界时，严禁任何一方静默覆盖或由 Agent 自行脑补：统一通过 `docware-audit` 或 `blocked_by_spec_gap` 暴露为有界拍板卡（Ruling Card），人工裁决后由 `docware-fold` 更新规范知识或由 `docware-plan` -> `docware-exec` 修复代码回归。
-
-### 原地折叠与历史可追溯的双重保障
-
-`docware-fold` 将相关知识层作为一次完整的知识变更协同更新，并在交接前验证结构一致性：
-
-- **禁止无依据静默覆写**：唯有明确的用户新需求、已确认的 `Ruling Card` 或经核实的缺陷裁决，才允许改写既有第一层规则。
-- **当前终态干净 + 重大替代必留痕**：第一层原地覆写保持零历史补丁噪音；凡是**替换或推翻**既有业务规则/契约，必须同步在**第二层（`00-重大取舍与否决方案录.md`）**记录「被替代旧规、替代原因、决策日期与来源」，并在**第四层（最近 5 次蓝图折叠记录）**留痕。
-
-## 四个 Skills 的使用协议：任务路由、三级变更与写入权限
-
-### 1. 三条生命周期路由主干
-
-| 入口场景 | 标准工作路径 | 解决的问题 |
-| :--- | :--- | :--- |
-| **新接手 / 存量老项目接管** | `docware-audit` -> `docware-fold` | 只读摸底现行代码与散落文档差异（标注证据可信度与测试盲区），每轮最多 5 题拍板，初始化蓝图（缺少可运行测试门禁时传入 `--require-smoke-gate` 条件生成 `MIG-00` 冒烟卡） |
-| **常规功能与契约演进** | （触及第一层变化先 `docware-fold`）-> `docware-plan` -> `docware-exec` -> `docware-fold` | 先确认业务歧义、锁定第三层契约与 `AC-xx` 再写代码，实测通过后回写证据封存 |
-| **缺陷修复与描述漂移校准** | （归因存疑先 `docware-audit`）-> `docware-fold` -> `docware-plan` -> `docware-exec` -> `docware-fold` | 先裁决是描述过时还是代码缺陷，再同步修正契约、代码与验收证据 |
-
-### 2. 三级变更复杂度（五条件轻量准入红线）
-
-改按钮文案不该背负完整演进卡负担，但仅看「改没改文档文字」会让悄悄改变鉴权默认分支或缓存/异常语义的代码绕过 `Plan`。因此轻量通道必须同时满足 **5 条硬红线**：
-
-- **轻量变更（Lightweight）**：免建新 `MIG-xx` 演进卡，直接修改并跑通既有门禁；**必须同时满足全部 5 个条件**：
-  1. 零第一层业务规则、角色权限或标准术语变更；
-  2. 零第三层 API 路径/字段、状态机跃迁或 `AC-xx` 判据变更；
-  3. **不改变既有 `AC-xx` 已覆盖的任何可观测行为边界**（如默认鉴权分支、异常返回语义、缓存过期或后台任务调度逻辑）；
-  4. 仅限单一代码仓局部修改（无跨仓消费者波及）；
-  5. 增、改、移、删（`ACMRD`）全量路径均不命中 `guardrails.one_way_door_patterns`（默认内置 `migrations/`、`alembic/`、`prisma/migrations`、`DROP TABLE`、`ALTER TABLE`、`auth/`、`security/` 7 项高危规则，项目可按需扩展如 `openapi.json`）。
-- **标准变更（Standard）**：`docware-plan` 锁定第三层契约与完整五列 `AC-xx` 并建卡 -> `docware-exec` 实现与验证 -> `docware-fold` 写入证据封存。
-- **高风险变更（High-Risk）**：完整建 `MIG-xx` 卡 + **契约先行双波次**（生产者 Wave 1 导出并验证契约后消费者 Wave 2 方可开工）及/或第四层**按卡带具体路径锚点的单向门人工批准**（`单向门已批准(@owner, YYYY-MM-DD, scope: <paths>)` 或 `approved_by_human(...)`，`scope` 必须包含至少一个不含通配符的具体目录或文件名段）。
-
-### 3. 写入权限矩阵、交接铁律与熔断重置协议
-
-| 蓝图目标层 | 唯一授权写入者 | 职责边界 |
-| :--- | :--- | :--- |
-| **第一层（活态产品终态书）** | **仅 `docware-fold`** | 纯业务终态定义；`Audit`、`Plan`、`Exec` 严格只读 |
-| **第二层（认知演进与避坑账本）** | **仅 `docware-fold`** | 被替代旧规、否决方案依据与实战红线 |
-| **第三层（确定性契约与验收标尺）** | `docware-fold` / `docware-plan` | 业务方向变化由 `docware-fold` 跨层同步；既定业务边界内的技术契约与五列 `AC-xx` 由 `docware-plan` 锁定 |
-| **第四层（实时构建状态快照）** | `docware-plan` / `docware-exec` / `docware-fold` | `Plan` 定义卡片依赖与执行顺序；`Exec` 持久化门禁尝试记录；**`Fold` 负责带实测证据的最终 `AC-xx` 封存** |
-| **第九十九层（历史归档）** | **仅 `docware-fold`** | 退役历史材料与升级前自定义脚本备份只读封存区 |
-
-- **跨阶段交接铁律**：谁修改了蓝图（无论 `Fold` 还是 `Plan`），**必须在交接前让 `check_blueprint_health.py` 跑出 `exit 0`**；未过健康门禁的卡片一律不得进入 `docware-exec`。
-- **停机与熔断重置协议**：
-  - **`blocked_by_env`**：外部数据库、凭据、网络或工具链缺失时在第 0 次直接停机上报，不消耗修复重试次数。
-  - **`circuit_broken`**：确定性门禁每次失败均将「命令 + 退出码 + 根因」持久化写入第四层演进卡，第 2 次修复仍失败即停机锁定 `circuit_broken`。
-  - **`circuit_reset`（禁止删历史归零）**：严禁直接删除失败记录重置计数；恢复执行必须在卡片追加 `circuit_reset` 四要素记录（`original_failing_gate`、`prior_root_cause`、`new_strategy`、`reset_approved_by` + 时间戳）。
-
-## 效果度量：精益六环追溯链与双核心指标
-
-Docware 不强制发明六套繁琐编号，而是用**两套蓝图编号（`**AC-xx**` + `MIG-xx`）配合原生 Git 与实测锚点**实现零冗余的完整六环可追溯：
-
-`原始需求/裁决来源（第二/四层折叠记录）` $\rightarrow$ `已确认业务定义（第一层）` $\rightarrow$ `技术契约与五列 AC-xx（第三层）` $\rightarrow$ `实际代码变更（MIG-xx + Git SHA）` $\rightarrow$ `门禁实测（命令 + exit 0）` $\rightarrow$ `带证据封存（第四层 AC-xx，受 [AC_UNVERIFIED_SEAL] 校验）`
-
-1. **蓝图闭环验收交付率（Blueprint Closed-Loop Verified Delivery Rate）**：
-   $$\text{蓝图闭环验收交付率} = \frac{\text{具备完整六环追溯证据的已验收变更}}{\text{全部已验收的行为或契约变更}}$$
-2. **跨会话无损接管成功率（Cross-Session Takeover Success Rate）***（并列核心知识指标）*：全新 Agent 会话在不读取历史聊天记录的前提下，仅凭仓库内蓝图描述准确接续开发并通过验收的比例。
-
-配套三项诊断指标：**描述覆盖率**、**Agent 首次验收率**、**描述漂移率**。关于单张 `MIG` 含多个 `AC` 的计量权重、回滚扣减以及跨会话无损接管盲测协议，详见 [METRICS.md](./METRICS.md)。
-
-## 可选工程护栏（由宿主环境执行）
-
-### 1. 默认 `solo` 单人直通、`team` 协同与外部工具解耦
-
-- **`solo` 模式（默认）**：当前 Agent 会话直接认领 `unassigned` 演进卡，在同一闭环内走完 `Plan -> Exec -> Fold`。
-- **team 模式（按需开启）**：Docware 只定义卡片归属边界和回执格式；由用户和宿主 Coding Agent 使用宿主平台原生的 Worker、工作树与任务工具。Docware 不启动或调度 Worker。
-- **外部工具解耦**：第 1–3 层保持为可移植的 Markdown 文档，可按需链接 Jira、Linear 等跟踪工具。Docware 不要求、也不规划建设数据库、跨仓索引服务或外部编排器。
-
-### 2. 四类验证职责分离与 `L1-L3` 三级约束边界
-
-Docware 明确拆分四类检查职责，不让单一静态脚本越界承诺它做不到的事：
-
-| 检查类别 | 负责机制 | 实际验证范围 |
-| :--- | :--- | :--- |
-| **Structural Integrity（结构完整性）** | `check_blueprint_health.py` | 必需文件、禁用词、第一层补丁词与代码泄漏、行数上限、`AC-xx` 深度表格校验（`[AC_DUPLICATE]`、`[AC_INCOMPLETE]`、`[AC_PARITY]`、`[AC_UNVERIFIED_SEAL]`）、影子需求文档（`[ROGUE_SPEC_FILE]`）及覆盖 `ACMRD` 增删改移的具体路径范围单向门隔离（`[ONE_WAY_DOOR_BLOCKED]`、`[ONE_WAY_DOOR_INVALID_SCOPE]`） |
-| **Contract Consistency（契约一致性）** | 生产者契约导出 + 消费者类型校验 | 后端实际路由/Schema 与前端或调用方客户端的字段级一致 |
-| **Knowledge Quality（知识语义质量）** | `docware-audit` / `docware-plan` + 人工拍板 | 业务边界是否遗漏、`AC-xx` 是否真正覆盖核心业务规则 |
-| **Runtime Conformance（运行符合度）** | 各代码仓单元、集成与端到端测试套件 | 软件真实运行行为是否符合锁定的契约与 `AC-xx` 预期结果 |
-
-| 护栏等级 | 载体 | 诚实能力与边界 |
-| :--- | :--- | :--- |
-| **L1** | `AGENTS.md` + 14 类原生规则全桥接 | 非破坏式维护根 `AGENTS.md` 受控块（豁免 30 行薄指针上限）、`@./AGENTS.md` 导入（`CLAUDE.md`、`GEMINI.md`）、共享指引块（`.github/copilot-instructions.md` 摒弃无效 `@../AGENTS.md`，以及 `.trae/rules/project_rules.md`）与独立 `alwaysApply` / `always_on` 规则文件；内置安装事务原子回滚与 `.agents/.docware-install.json` 受控块手改保护（需 `--force` 方可覆盖）。属提示词级软引导。 |
-| **L2** | `check_blueprint_health.py` + Git `pre-commit` 钩子（`install_gates.py`） | **严格 Fail-Closed**（`PASS` 退出 `0`、`VIOLATION` 退出 `1`、无效 Git 区间或仓库异常报 `[GIT_CHECK_ERROR]` 退出 `2`）。兼容标准钩子、Git Worktree 与 `core.hooksPath`，拦截 `ACMRD` 全量违规（含 `git rm` 高危删除、跨卡串用、越界扩权及 `*` / `**/*` / `**/**` 等无字面锚点的全局通配作弊）。提供面向个人与低摩擦协作的**本地审批声明**（`approved_by_human(@owner, 日期, scope: ...)`），本地可被 `--no-verify` 跳过且不验证审批人真实身份。 |
-| **L3** | `.github/workflows/docware-blueprint-gate.yml` + 分支保护 | **严格 Fail-Closed**：覆盖 PR `base..head`、多提交 `event.before..sha` 及切分零增量新分支（`ZERO_DELTA=1`）与初始全量扫描；`standalone` 多仓模式下通过 `vars.DOCWARE_BLUEPRINT_REPO` 自动检出兄弟蓝图仓，若缺失检查器立即报 `[MISSING_BLUEPRINT_CHECKER]`（`exit 2`）硬失败而非静默跳过。高风险生产项目应开启 GitHub Required Reviews 与 `CODEOWNERS`，以绑定具体 Commit SHA 的**平台身份审批**作为强制准入证据。 |
-
-## 安装参数、发布包校验与兼容性参考
-
-### 本地安装器与分发包一致性校验
+### 1. 跨平台安装器与分发包校验
 
 ```bash
-# 全局安装：自动探测本机 ~/ 已安装的 Agent，或指定海外 / 国内（-a cn）目标
+# 全局安装（自动探测本机已装 Agent，或按需指定海外 / -a cn 国内目标）
 ./install.sh
-./install.sh -a agy,claude,codex,orca,cursor,copilot
+./install.sh -a agy,claude,codex,cursor,copilot,kiro
 ./install.sh -a cn
 
-# 项目级安装：安装技能 + L1 多入口桥接 + L2/L3 Git 钩子与多提交 CI 工作流
-./install.sh -p /path/to/your/project -a agy,claude,codex,cursor,copilot,trae-cn --lang zh --install-gates
+# 项目级一键接入（位置路径免 -p；自动检测中/英文；加 --init 同时建好内嵌蓝图，加 --install-gates 开启 Git/CI 门禁）
+./install.sh /path/to/your/repo --init --install-gates
 
-# 查看列表、空跑预览（--dry-run）、跳过 L1 桥接（--no-agents-md）或无损卸载（--uninstall）
+# 常用运维参数：查看支持清单、空跑预览、无损卸载
 ./install.sh --list
-./install.sh -p /path/to/your/project -a agy,claude,codex --lang zh --dry-run
-./install.sh -p /path/to/your/project -a agy,claude,codex --no-agents-md
-./install.sh -p /path/to/your/project -a agy,claude,codex,cursor,copilot,trae-cn --uninstall
+./install.sh /path/to/your/repo --dry-run
+./install.sh /path/to/your/repo --uninstall
 
-# 生成 gitignored 的 dist/ ZIP 分发包与 SHA-256 清单，并逐字节校验与最新源码完全一致
-python3 scripts/package_zips.py
-python3 scripts/package_zips.py --verify
+# 构建 dist/ ZIP 分发包并逐字节校验 SHA-256 与最新源码一致
+python3 scripts/package_zips.py && python3 scripts/package_zips.py --verify
 ```
 
-Windows PowerShell 与生态安装器：
+Windows PowerShell 与生态插件命令：
 
 ```powershell
-.\install.ps1 -Agent "agy,claude,codex,trae-cn,codebuddy,qoder"
-.\install.ps1 -Project "C:\workspace\my-app" -Agent "agy,claude,codex,cursor,copilot" -Lang zh -InstallGates
+.\install.ps1
+.\install.ps1 "C:\workspace\my-app" -Init -InstallGates
 ```
 
 ```bash
-npx skills add <你的用户名>/docware
-agy plugin install https://github.com/<你的用户名>/docware.git
+npx skills add Digital-Teammates/docware
+agy plugin install https://github.com/Digital-Teammates/docware.git
 ```
 
-### 多代码仓并列拓扑（`standalone`）初始化与既有蓝图安全升级
+### 2. 多代码仓并列拓扑（`standalone`）与蓝图脚本无损升级
 
 ```bash
+# 初始化管理多个兄弟代码仓的独立蓝图仓
 python3 skills/docware-fold/scripts/init_blueprint.py \
   --root ../MyProduct-Blueprint \
   --topology standalone \
@@ -326,42 +238,32 @@ python3 skills/docware-fold/scripts/init_blueprint.py \
   --write-thin-pointers \
   --install-gates
 
-# 无损升级未手改的捆绑脚本与 checker_min_version（不改动第 1-4 层文档；本地改过的脚本受 .docware-scripts.json 保护，需加 --force 先备份至第 99 层）
+# 无损升级既有蓝图的 5 个内置脚本（不改动第 1-4 层业务文档；若本地改过脚本需加 --force 先自动备份至第 99 层）
 python3 skills/docware-fold/scripts/init_blueprint.py \
   --root ../MyProduct-Blueprint \
   --upgrade-scripts \
   --install-gates
 ```
 
-### 安装路径适配：29 个目标（不等于 29 个端到端认证）
+### 3. 安装路径适配清单（28 个具名宿主 + 1 个通用规范）
 
-29 个目标的准确含义是 **28 个具名宿主目录适配器 + 1 个通用 .agents/skills/ 目录规范**。它表示安装器知道技能应该放在哪里，不代表所有宿主版本均已完成技能原生发现、加载、调用和完整工作流的端到端验证。
+29 个目标指**安装器支持 28 个具名宿主目录约定 + 1 个 `.agents/skills/` 通用标准路径**（目录投放适配不等于宣称 29 个宿主全部版本已完成端到端认证）：
 
-| 证据类别 | 验证范围 | v1.5.0 对外口径 |
-| :--- | :--- | :--- |
-| **端到端宿主验证** | 指定宿主及版本能够发现并加载技能，在干净上下文中完成工作流，且保留实测证据 | 不宣称 29 个宿主均已端到端认证。只有留存日期、版本、命令和结果的宿主才能加入已验证清单。 |
-| **安装路径适配** | 安装器能将技能包放入宿主约定的目录 | 下表列出 28 个具名适配器 + 1 个通用目录规范。 |
-
-#### 已登记的安装路径适配器（28 个具名目标 + 1 个通用规范）
-
-| 分组 | 已注册目标 |
+| 分组 | 已注册安装目标 ID |
 | :--- | :--- |
 | **海外及通用主力（17）** | Antigravity (`agy`)、Claude Code (`claude`)、OpenAI Codex (`codex`)、Gemini CLI (`gemini`)、Orca (`orca`)、Cursor (`cursor`)、OpenCode (`opencode`)、Windsurf (`windsurf`)、GitHub Copilot (`copilot`)、Cline (`cline`)、Roo Code (`roo`)、Kilo Code (`kilo`)、Continue (`continue`)、Goose (`goose`)、Kiro (`kiro`)、OpenHands (`openhands`)、Trae 国际版 (`trae`) |
-| **国内主力（`-a cn`，11）** | Trae 国内版 (`trae-cn`)、腾讯云 CodeBuddy (`codebuddy`)、腾讯 WorkBuddy (`workbuddy`)、阿里 Qoder (`qoder`)、通义灵码 (`lingma`)、通义千问 Qwen Code (`qwen`)、Kimi CLI (`kimi`)、心流 iFlow (`iflow`)、华为云 CodeArts (`codearts`)、DeepSeek Harness (`dsh`)、百度文心快码 (`comate`) |
+| **国内主力（`-a cn`，11）** | Trae 国内版 (`trae-cn`)、腾讯云 CodeBuddy (`codebuddy`)、腾讯 WorkBuddy (`workbuddy`)、阿里 Qoder (`qoder`)、通义灵码 (`lingma`)、Qwen Code (`qwen`)、Kimi CLI (`kimi`)、心流 iFlow (`iflow`)、华为云 CodeArts (`codearts`)、DeepSeek Harness (`dsh`)、百度文心快码 (`comate`) |
 | **通用开放标准（1）** | `.agents/skills/` (`universal`) |
 
-### 自动化验证与架构决策记录
+### 4. 回归测试与架构文档
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-- [GLOSSARY.md](./GLOSSARY.md)：软件知识模型、精益六环追溯、五条件三级分流与 `L1-L3` 领域术语表。
-- [METRICS.md](./METRICS.md)：双核心指标的严谨统计口径与跨会话无损接管盲测协议。
-- [ADR-0001](./docs/adr/0001-four-role-orthogonal-skills-without-orchestrator-lockin.md)：四个正交生命周期 Skill 与编排器解耦。
-- [ADR-0002](./docs/adr/0002-manifest-driven-dual-topology-and-mandatory-smoke-gate.md)：清单驱动的 `standalone` / `embedded` 双拓扑与条件触发 `MIG-00` 冒烟工作流规则。
-- [ADR-0003](./docs/adr/0003-project-agents-md-entrypoint-and-native-bridges.md)：`L1` 护栏：项目级 `AGENTS.md` 受控入口与多 Agent 原生规则全桥接。
-- [ADR-0004](./docs/adr/0004-physical-git-and-ci-blueprint-gates.md)：`L2 & L3` 护栏：覆盖 `ACMRD` 的按卡具体路径范围单向门隔离、深度 `AC` 校验与多提交 CI 门禁。
+- [GLOSSARY.md](./GLOSSARY.md)：知识模型、精益六环追溯、五条件三级分流与 `L1-L3` 术语表。
+- [METRICS.md](./METRICS.md)：双核心指标统计口径与跨会话无损接管盲测协议。
+- [ADR-0001](./docs/adr/0001-four-role-orthogonal-skills-without-orchestrator-lockin.md) · [ADR-0002](./docs/adr/0002-manifest-driven-dual-topology-and-mandatory-smoke-gate.md) · [ADR-0003](./docs/adr/0003-project-agents-md-entrypoint-and-native-bridges.md) · [ADR-0004](./docs/adr/0004-physical-git-and-ci-blueprint-gates.md)
 
 ## 开源协议
 

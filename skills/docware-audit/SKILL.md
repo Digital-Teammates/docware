@@ -1,6 +1,6 @@
 ---
 name: docware-audit
-description: "Perform a strictly read-only project initialization and takeover Characterization Audit on zero-doc codebases, doc-drifted legacy repos, or multi-repo systems, and run scoped drift re-audits when code and docs diverge. Extracts runtime reality from code, reconciles conflicting docs, maps verification gates, and surfaces bounded Ruling Cards (无文档纯代码反推建档, 文档代码冲突排雷, 动态漂移复核)."
+description: "Perform a strictly read-only project initialization and takeover Characterization Audit on zero-doc codebases, doc-drifted legacy repos, or multi-repo systems, and run scoped drift re-audits when code, host memories, and docs diverge. Extracts runtime reality from code, inventories scattered specs and private agent memories, reconciles conflicting docs, maps verification gates, and surfaces bounded Ruling Cards (无文档纯代码反推建档, 散落Spec与私有记忆摸底, 文档代码冲突排雷, 动态漂移复核)."
 ---
 
 # Docware Audit
@@ -8,7 +8,7 @@ description: "Perform a strictly read-only project initialization and takeover C
 Software is defined in language. Code is its runtime output.
 The Living Blueprint holds normative intent and contracts; code executes them; tests and verification evidence prove they match.
 
-Perform a zero-mutation **Characterization Audit** to extract live **Runtime Reality** from source code (even when zero documentation exists) and reconcile any written claims against actual execution before Blueprint or code files are modified.
+Perform a zero-mutation **Characterization Audit** to extract live **Runtime Reality** from source code (even when zero documentation exists), inventory scattered specs or siloed host-agent memories, and reconcile written claims against actual execution before Blueprint, `MEMORY.md`, `docs/specs/`, or code files are modified.
 
 ## Host-Agent Execution Boundary
 
@@ -16,21 +16,22 @@ This Skill is an instruction set executed by the currently active host Coding Ag
 
 ## Lifecycle Routing Position
 
-- **Zero-Doc or Legacy Initialization Lane**: `docware-audit` -> `docware-fold` (mandatory before initializing a Blueprint on any non-empty codebase, whether it has **zero documentation** or **outdated/conflicting docs**).
+- **Zero-Doc or Legacy Initialization Lane**: `docware-audit` -> `docware-fold` (mandatory before initializing a Blueprint and cross-agent `MEMORY.md` on any non-empty codebase, whether it has **zero documentation** or **outdated/conflicting docs**).
 
-- **Dynamic Drift Re-Audit Lane**: `docware-audit` -> `docware-fold` -> `docware-plan` -> `docware-exec` -> `docware-fold` (triggered mid-lifecycle whenever work or host memory surfaces a contested gap between live code and the Blueprint; inspect live code against Layers 1-4 only, never opening or reading Layer 99 archive files unless the human explicitly asks for historical archaeology).
+- **Dynamic Drift Re-Audit Lane**: `docware-audit` -> `docware-fold` -> `docware-plan` -> `docware-exec` -> `docware-fold` (triggered mid-lifecycle whenever work, `MEMORY.md`, `docs/specs/`, or host memory surfaces a contested gap between live code and the Blueprint; inspect live code against `MEMORY.md`, active `docs/specs/`, and Layers 1-4 only, never opening or reading Layer 99 archive files unless the human explicitly asks for historical archaeology).
 
-- **Skip Full-Repo Audit** only during routine changes on an already-initialized Blueprint whose target seam matches live code; route directly to `docware-plan`.
+- **Skip Full-Repo Audit** only during routine changes on an already-initialized Blueprint whose target seam matches live code; read root `MEMORY.md` and `docs/specs/INDEX.md` first, then route directly to `docware-plan`.
 
 ## Hard Guardrails
 
 1. **Zero Write Authority & Four-Skill Authority Matrix**:
-   - `docware-audit` is strictly read-only and never edits, formats, renames, moves, or deletes application source files, tests, configs, existing docs, or Blueprint layers.
-   - Across the Docware lifecycle, Blueprint write authority is divided by layer: `docware-fold` owns Layer 1, Layer 2, Layer 99, cross-layer business shifts, and final Layer 4 evidence sealing; `docware-plan` owns Layer 3 technical contracts / `AC-xx` criteria and Layer 4 `MIG-xx` card definitions within approved Layer 1 boundaries; `docware-exec` owns scoped code implementation and Layer 4 gate-attempt status records.
+
+   - `docware-audit` is strictly read-only and never edits, formats, renames, moves, or deletes application source files, tests, configs, `MEMORY.md`, `docs/specs/`, existing docs, or Blueprint layers.
+   - Across the Docware lifecycle, Blueprint write authority is divided by layer: `docware-fold` owns Layer 1, Layer 2, Layer 99, cross-layer business shifts, final Layer 4 evidence sealing, and baseline initialization of root `MEMORY.md` + `docs/specs/INDEX.md`; `docware-plan` owns Layer 3 technical contracts / `AC-xx` criteria and Layer 4 `MIG-xx` card definitions within approved Layer 1 boundaries (plus staging task specs in `docs/specs/`); `docware-exec` owns scoped code implementation, Layer 4 gate-attempt status records, and session write-through updates to `MEMORY.md`.
 
 2. **Distinguish Static Code Presence From Runtime Verification**: A `0` test exit code does not prove core business invariants if test coverage is shallow. For every finding, record whether evidence comes from **runtime execution / automated tests** (`runtime_verified`) or **static source reading** (`static_code_read_only`), and explicitly note uncovered behavioral surfaces.
 
-3. **Never Assume Code or Docs Silently Win**: Surface material contradictions between live code and legacy documents as bounded **Ruling Cards** for human decision.
+3. **Never Assume Code, Host Memory, or Docs Silently Win**: Surface material contradictions between live code, legacy documents, and stale host-agent notes as bounded **Ruling Cards** for human decision.
 
 4. **Do Not Fabricate Ownership**: In default `solo` mode, mark proposed work items `unassigned` for direct claim after Blueprint initialization. In `team` mode, cite owners strictly from explicit evidence (`CODEOWNERS`, maintainer records, or human statements).
 
@@ -38,9 +39,9 @@ This Skill is an instruction set executed by the currently active host Coding Ag
 
 ## Steps
 
-### Step 1: Map Topology, Collaboration Mode, and Verification Seams
+### Step 1: Map Topology, Collaboration Mode, Memory Silos, and Verification Seams
 
-1. Identify whether the project fits `embedded` (`./blueprint/` inside a single repo) or `standalone` (a sibling Blueprint governing multiple repos).
+1. Identify whether the project fits `embedded` (`./blueprint/` inside a single repo) or `standalone` (a sibling Blueprint governing multiple repos), and locate any scattered spec files (`SPEC*.md`, `RFC*.md`, `PRD*.md`) or existing agent instruction/memory files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `MEMORY.md`, `.cursor/`, `.windsurf/`, `.kiro/`, `.workbuddy-ai/`).
 
 2. Confirm `collaboration_mode` (`solo` default versus `team` multi-worker mode).
 
@@ -56,7 +57,7 @@ Handle both undocumented and documented codebases explicitly:
 
 - **Normative Definition Candidate**: Existing business rules, actor boundaries, domain invariants, and confirmed decisions defining what the software should do (to cross-check against live code).
 
-- **Process Residue**: Superseded sprint logs, ad-hoc handoffs, and old patch notes to archive into Layer 99 only after active truths are folded.
+- **Staged Task Specs vs. Process Residue**: Distinguish active in-flight feature specifications (candidates to ingest into `docs/specs/INDEX.md` as `in_progress` or `verified`) from superseded sprint logs, ad-hoc handoffs, and old patch notes (to archive into Layer 99 only after active truths are folded).
 
 - **Machine Runtime Contract**: OpenAPI specs, JSON schemas, and generated artifacts consumed directly by builds or validators (keep intact or update coherently with source changes).
 
@@ -84,24 +85,27 @@ Compare live code and existing descriptions across five dimensions:
 
 ### Step 5: Hand Off Confirmed Rulings
 
-1. Summarize confirmed topology, verification gates, resolved domain rulings, and recommended initial `MIG-xx` items (passing `--require-smoke-gate` to generate `MIG-00` first when runnable baseline gates are missing).
+1. Summarize confirmed topology, verification gates, resolved domain rulings, active specs to register in `docs/specs/INDEX.md`, initial hot context for root `MEMORY.md`, and recommended initial `MIG-xx` items (passing `--require-smoke-gate` to generate `MIG-00` first when runnable baseline gates are missing).
 
-2. Hand off confirmed rulings to **docware-fold** to initialize the baseline Blueprint (or fold normative business rules into Layers 1 and 2 and archive retired residue into Layer 99), after which **docware-plan** and **docware-exec** lock technical contracts, define `MIG-xx` card order, and implement verified code changes.
-
+2. Hand off confirmed rulings to **docware-fold** to initialize the baseline Blueprint, scaffold/populate `MEMORY.md` and `docs/specs/INDEX.md` (with host-memory takeover bridges), fold normative business rules into Layers 1 and 2, and archive retired residue into Layer 99, after which **docware-plan** and **docware-exec** lock technical contracts, define `MIG-xx` card order, and implement verified code changes.
 
 ## v1.5.0 Fact Authority and Initialization Baseline
 
 - Never promote observed implementation into normative intent automatically. A literal, branch, missing authorization check, stale table, or legacy quirk found in code is an observed_unconfirmed implementation fact unless a human ruling or authoritative existing decision confirms the intended behavior.
+
 - Keep contract dimensions orthogonal in 03-.../contract-map.json: authority is confirmed or observed_unconfirmed; reconciliation is aligned, drifted, or pending; lifecycle is active, superseded, or retired.
+
 - For zero-doc initialization, populate candidate facts and code-to-document anchors, but do not seal linked ACs while an active contract is not both confirmed and aligned. Unresolved code-vs-legacy-doc conflicts must be entered as a contract with reconciliation: drifted and an open, same-contract DRIFT-xx or MIG-xx item in Layer 4.
+
 - Treat runtime tests as evidence of current behavior, not proof that the behavior is intended. Record evidence source and confidence separately; only a confirmed human ruling can promote business intent.
-- Hand docware-fold the identified source paths, docs, ACs, tests, exact gate commands, and all unresolved drift IDs. Never leave unresolved findings only in the chat or handoff narrative.
+
+- Hand docware-fold the identified source paths, docs, ACs, tests, exact gate commands, active staged specs for `docs/specs/`, and all unresolved drift IDs. Never leave unresolved findings only in the chat or handoff narrative.
 
 ## Gotchas
 
 - Focus Ruling Cards on business semantics, contract mismatches, and irreversible trade-offs rather than style trivia.
 
-- Search scripts, tests, and CI configs for hardcoded Markdown or schema paths before proposing Layer 99 archival.
+- Search scripts, tests, and CI configs for hardcoded Markdown or schema paths before proposing `docs/specs/` ingestion or Layer 99 archival.
 
 ## v1.5.0 Contract and Receipt Examples
 

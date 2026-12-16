@@ -47,6 +47,8 @@ def run_cli(
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     merged_env = os.environ.copy()
+    merged_env.setdefault("PYTHONUTF8", "1")
+    merged_env.setdefault("PYTHONIOENCODING", "utf-8")
     if env:
         merged_env.update(env)
     return subprocess.run(
@@ -54,6 +56,8 @@ def run_cli(
         cwd=str(cwd or REPO_ROOT),
         env=merged_env,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -743,8 +747,8 @@ class TestBlueprintInitAndHealthSeam(unittest.TestCase):
             meta_raw_before = json.dumps(scripts_meta, indent=2) + "\n"
             scripts_meta_path.write_text(meta_raw_before, encoding="utf-8")
 
-            # Fault injection 1 & 2: missing check_blueprint_health.py OR missing install_gates.py
-            for missing_script in ("check_blueprint_health.py", "install_gates.py", "record_receipt.py"):
+            # Fault injection: missing any required bundled script fails closed
+            for missing_script in ("check_blueprint_health.py", "install_gates.py", "record_receipt.py", "manage_memory.py", "docware_cli.py"):
                 with self.subTest(missing_bundled_script=missing_script):
                     broken_scripts_dir = ws / f"broken_{missing_script}"
                     _shutil.copytree(INIT_SCRIPT.parent, broken_scripts_dir)
@@ -1509,7 +1513,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
 
             mig_file.write_text(
                 orig_mig
-                + "| **MIG-02** | 退役旧表 | 清理 | 单向门已批准(@alex, 2026-12-12, scope: migrations/001_drop.sql) |\n",
+                + "| **MIG-02** | 退役旧表 | 清理 | 单向门已批准(@owner, 2026-12-12, scope: migrations/001_drop.sql) |\n",
                 encoding="utf-8",
             )
             run_cli(["git", "add", str(mig_file)], cwd=repo, env=git_env)
@@ -1526,7 +1530,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
             base_mig = mig_file.read_text(encoding="utf-8")
             mig_file.write_text(
                 base_mig
-                + "| **MIG-01** | Auth work | RBAC | approved_by_human(@alex, 2026-12-12, scope: auth/) |\n"
+                + "| **MIG-01** | Auth work | RBAC | approved_by_human(@owner, 2026-12-12, scope: auth/) |\n"
                 + "| **MIG-02** | Database work | depends on MIG-01; awaiting_one_way_door_approval(scope: migrations/) |\n",
                 encoding="utf-8",
             )
@@ -1622,7 +1626,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
                 with self.subTest(phase="mig_card_scope", bad_scope=bad_scope):
                     mig_file.write_text(
                         base_mig
-                        + f"| **MIG-09** | 通配绕过测试 | 鉴权 | approved_by_human(@alex, 2026-12-12, scope: {bad_scope}) |\n",
+                        + f"| **MIG-09** | 通配绕过测试 | 鉴权 | approved_by_human(@owner, 2026-12-12, scope: {bad_scope}) |\n",
                         encoding="utf-8",
                     )
                     run_cli(["git", "add", str(mig_file), "auth/rbac.py"], cwd=repo, env=git_env)
@@ -1690,7 +1694,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
             mig_file.write_text(
                 base_mig
                 + "| **MIG-01** | 重构鉴权 | OAuth2 | awaiting_one_way_door_approval(scope: auth/*) |\n"
-                + "| **MIG-02** | 订单索引迁移 | 建表 | approved_by_human(@alex, 2026-12-12, scope: migrations/001_orders.sql) |\n",
+                + "| **MIG-02** | 订单索引迁移 | 建表 | approved_by_human(@owner, 2026-12-12, scope: migrations/001_orders.sql) |\n",
                 encoding="utf-8",
             )
 
@@ -1747,7 +1751,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
             (repo / "PRD_legacy.md").write_text("# Old rogue PRD\n", encoding="utf-8")
             mig_file.write_text(
                 base_mig
-                + "| **MIG-02** | 初始化权限 | 新增 RBAC | approved_by_human(@alex, 2026-12-12, scope: auth/rbac.py) |\n",
+                + "| **MIG-02** | 初始化权限 | 新增 RBAC | approved_by_human(@owner, 2026-12-12, scope: auth/rbac.py) |\n",
                 encoding="utf-8",
             )
             run_cli(["git", "add", "."], cwd=repo, env=git_env)
@@ -1759,7 +1763,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
 
             mig_file.write_text(
                 base_mig
-                + "| **MIG-02** | 初始化权限 | 新增 RBAC | **已封存** approved_by_human(@alex, 2026-12-12, scope: auth/rbac.py) |\n",
+                + "| **MIG-02** | 初始化权限 | 新增 RBAC | **已封存** approved_by_human(@owner, 2026-12-12, scope: auth/rbac.py) |\n",
                 encoding="utf-8",
             )
             run_cli(["git", "rm", "auth/rbac.py"], cwd=repo, env=git_env)
@@ -1781,7 +1785,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
             (repo / "auth" / "rbac.py").write_text("ROLE = 'user'\n", encoding="utf-8")
             mig_file.write_text(
                 base_mig
-                + "| **MIG-02** | 初始化 RBAC | 鉴权基线 | **已封存** approved_by_human(@alex, 2026-12-12, scope: auth/rbac.py) |\n",
+                + "| **MIG-02** | 初始化 RBAC | 鉴权基线 | **已封存** approved_by_human(@owner, 2026-12-12, scope: auth/rbac.py) |\n",
                 encoding="utf-8",
             )
             run_cli(["git", "add", "."], cwd=repo, env=git_env)
@@ -2229,7 +2233,7 @@ class TestLock2AndLock3FailClosedGates(unittest.TestCase):
             # 4. Path-scoped Layer 4 approval unblocks db/schema.sql cleanly
             mig_file.write_text(
                 base_mig
-                + "| **MIG-05** | 清理旧用户表 | 删表 | approved_by_human(@alex, 2026-12-12, scope: db/schema.sql) |\n",
+                + "| **MIG-05** | 清理旧用户表 | 删表 | approved_by_human(@owner, 2026-12-12, scope: db/schema.sql) |\n",
                 encoding="utf-8",
             )
             approved_res = run_cli(
@@ -4441,7 +4445,7 @@ class TestV150ContractDriftAndReconciliation(unittest.TestCase):
         self._write_json(self.manifest_path, self.manifest)
         self.migrations_path.write_text(
             base_migrations
-            + "| **MIG-01** | 初始小额退款权限 | 100 元上限 | **已封存** 单向门已批准(@alex, 2026-12-12, scope: auth/rbac.py) |\n"
+            + "| **MIG-01** | 初始小额退款权限 | 100 元上限 | **已封存** 单向门已批准(@owner, 2026-12-12, scope: auth/rbac.py) |\n"
             + "| **MIG-04** | 上调小额退款上限至 200 元 | 调整鉴权阈值 | awaiting_one_way_door_approval(scope: auth/rbac.py) |\n",
             encoding="utf-8",
         )
@@ -4653,6 +4657,423 @@ class TestV150ContractDriftAndReconciliation(unittest.TestCase):
         self._stage()
         symlink_md_blocked = self._run_checker("--check-staged")
         self._assert_error(symlink_md_blocked, "[ONE_WAY_DOOR_BLOCKED]")
+
+
+class TestCrossAgentMemoryTakeoverAndStagedSpecs(unittest.TestCase):
+    """Verify universal cross-agent memory takeover, 8 KB rotation, host pointer sync, and staged specs."""
+
+    def test_manage_memory_rotation_host_pointer_sync_and_staged_spec_lifecycle(self) -> None:
+        manage_script = SKILLS_DIR / "docware-fold" / "scripts" / "manage_memory.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            fake_home = ws / "home"
+            (fake_home / ".claude").mkdir(parents=True)
+            repo = ws / "acme-platform"
+            repo.mkdir()
+
+            init_res = run_cli(
+                [
+                    sys.executable,
+                    str(manage_script),
+                    "init",
+                    "--project",
+                    str(repo),
+                    "--name",
+                    "AcmePlatform",
+                    "--lang",
+                    "zh",
+                    "--sync-host",
+                    "--home",
+                    str(fake_home),
+                    "--json",
+                ]
+            )
+            self.assertEqual(init_res.returncode, 0, init_res.stderr + init_res.stdout)
+            init_payload = json.loads(init_res.stdout)
+            self.assertTrue((repo / "MEMORY.md").is_file())
+            self.assertTrue((repo / "docs" / "specs" / "INDEX.md").is_file())
+            self.assertEqual(len(init_payload["synced_host_memories"]), 1)
+            claude_mem = Path(init_payload["synced_host_memories"][0])
+            self.assertTrue(claude_mem.is_file())
+            self.assertIn("BEGIN DOCWARE HOST MEMORY POINTER", claude_mem.read_text(encoding="utf-8"))
+            self.assertIn(str((repo / "MEMORY.md").resolve()), claude_mem.read_text(encoding="utf-8"))
+
+            # Append 25 handoff entries to trigger >20 rotation into docs/memory/CHANGELOG-YYYY-MM.md
+            for i in range(1, 26):
+                rem = run_cli(
+                    [
+                        sys.executable,
+                        str(manage_script),
+                        "remember",
+                        "--project",
+                        str(repo),
+                        "--section",
+                        "change",
+                        "--agent",
+                        "claude" if i % 2 else "gemini",
+                        "--text",
+                        f"第 {i} 轮跨 Agent 记忆写穿同步测试记录：验证超过二十条自动冷归档轮转机制",
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rem.returncode, 0, rem.stderr + rem.stdout)
+
+            mem_bytes = len((repo / "MEMORY.md").read_bytes())
+            self.assertLessEqual(mem_bytes, 8192)
+            changelogs = list((repo / "docs" / "memory").glob("CHANGELOG-*.md"))
+            self.assertEqual(len(changelogs), 1)
+            self.assertIn("第 1 轮跨 Agent", changelogs[0].read_text(encoding="utf-8"))
+            self.assertIn("第 25 轮跨 Agent", (repo / "MEMORY.md").read_text(encoding="utf-8"))
+
+            # Staged spec lifecycle: create -> in_progress -> verified -> folded
+            sp_create = run_cli(
+                [
+                    sys.executable,
+                    str(manage_script),
+                    "spec",
+                    "create",
+                    "--project",
+                    str(repo),
+                    "--title",
+                    "分布式幂等队列设计",
+                    "--slug",
+                    "idempotent-queue",
+                    "--date",
+                    "20261216",
+                    "--status",
+                    "in_progress",
+                    "--json",
+                ]
+            )
+            self.assertEqual(sp_create.returncode, 0, sp_create.stderr + sp_create.stdout)
+            spec_id = json.loads(sp_create.stdout)["spec_id"]
+            self.assertEqual(spec_id, "SPEC-20261216-idempotent-queue")
+            self.assertIn(spec_id, (repo / "MEMORY.md").read_text(encoding="utf-8"))
+
+            boot_res = run_cli(
+                [sys.executable, str(manage_script), "boot", "--project", str(repo), "--json"]
+            )
+            self.assertEqual(boot_res.returncode, 0, boot_res.stderr)
+            boot_payload = json.loads(boot_res.stdout)
+            self.assertEqual(len(boot_payload["active_specs"]), 1)
+
+            sp_fold = run_cli(
+                [
+                    sys.executable,
+                    str(manage_script),
+                    "spec",
+                    "set-status",
+                    "--project",
+                    str(repo),
+                    "--file",
+                    spec_id,
+                    "--status",
+                    "folded",
+                    "--json",
+                ]
+            )
+            self.assertEqual(sp_fold.returncode, 0, sp_fold.stderr)
+            self.assertNotIn(spec_id, (repo / "MEMORY.md").read_text(encoding="utf-8"))
+
+            chk_ok = run_cli(
+                [sys.executable, str(manage_script), "check", "--project", str(repo), "--json"]
+            )
+            self.assertEqual(chk_ok.returncode, 0, chk_ok.stdout)
+
+    def test_installer_and_contract_gates_preserve_user_memory_and_exempt_staged_specs_while_blocking_rogue_prd(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            fake_home = ws / "home"
+            (fake_home / ".claude").mkdir(parents=True)
+            repo = ws / "service-app"
+            repo.mkdir()
+            git_env = init_git_repo(repo)
+
+            inst = run_cli(
+                [
+                    sys.executable,
+                    str(INSTALL_SCRIPT),
+                    "--home",
+                    str(fake_home),
+                    "--project",
+                    str(repo),
+                    "--agent",
+                    "claude,gemini,cursor,kiro,workbuddy",
+                    "--lang",
+                    "zh",
+                    "--sync-host-memory",
+                ]
+            )
+            self.assertEqual(inst.returncode, 0, inst.stderr + inst.stdout)
+            self.assertTrue((repo / "MEMORY.md").is_file())
+            self.assertIn("manage_memory.py remember", (repo / "CLAUDE.md").read_text(encoding="utf-8"))
+            self.assertIn("memory_save", (repo / "GEMINI.md").read_text(encoding="utf-8"))
+            self.assertTrue((repo / ".kiro" / "steering" / "docware.md").is_file())
+            self.assertTrue((repo / ".workbuddy-ai" / "rules" / "docware.md").is_file())
+
+            bp = repo / "blueprint"
+            init_bp = run_cli(
+                [
+                    sys.executable,
+                    str(INIT_SCRIPT),
+                    "--root",
+                    str(bp),
+                    "--topology",
+                    "embedded",
+                    "--lang",
+                    "zh",
+                    "--name",
+                    "ServiceApp",
+                    "--write-thin-pointers",
+                    "--install-gates",
+                ],
+                cwd=repo,
+                env=git_env,
+            )
+            self.assertEqual(init_bp.returncode, 0, init_bp.stderr + init_bp.stdout)
+            bundled_mem = bp / "scripts" / "manage_memory.py"
+            self.assertTrue(bundled_mem.is_file())
+
+            run_cli(["git", "add", "-A"], cwd=repo, env=git_env)
+            base_commit = run_cli(["git", "commit", "-m", "chore: baseline"], cwd=repo, env=git_env)
+            self.assertEqual(base_commit.returncode, 0, base_commit.stderr + base_commit.stdout)
+
+            # Commit MEMORY.md + docs/specs/SPEC-*.md directly under enforce_contract_map=True with ZERO receipt friction
+            run_cli(
+                [
+                    sys.executable,
+                    str(bundled_mem),
+                    "remember",
+                    "--project",
+                    str(repo),
+                    "--section",
+                    "pitfall",
+                    "--text",
+                    "异步任务必须携带幂等键",
+                ]
+            )
+            run_cli(
+                [
+                    sys.executable,
+                    str(bundled_mem),
+                    "spec",
+                    "create",
+                    "--project",
+                    str(repo),
+                    "--title",
+                    "阶段规格免蓝图折叠测试",
+                    "--slug",
+                    "staged-only",
+                    "--status",
+                    "in_progress",
+                ]
+            )
+            run_cli(["git", "add", "MEMORY.md", "docs/specs"], cwd=repo, env=git_env)
+            mem_commit = run_cli(
+                ["git", "commit", "-m", "docs(memory): update hot memory and staged spec without blueprint fold"],
+                cwd=repo,
+                env=git_env,
+            )
+            self.assertEqual(mem_commit.returncode, 0, mem_commit.stderr + mem_commit.stdout)
+
+            # Re-running installer MUST preserve user-populated MEMORY.md untouched
+            reinst = run_cli(
+                [
+                    sys.executable,
+                    str(INSTALL_SCRIPT),
+                    "--home",
+                    str(fake_home),
+                    "--project",
+                    str(repo),
+                    "--agent",
+                    "claude,gemini,cursor,kiro,workbuddy",
+                    "--lang",
+                    "zh",
+                    "--force",
+                ]
+            )
+            self.assertEqual(reinst.returncode, 0, reinst.stderr)
+            self.assertIn("异步任务必须携带幂等键", (repo / "MEMORY.md").read_text(encoding="utf-8"))
+
+            # Unindexed spec in docs/specs/ and oversized MEMORY.md MUST be caught by check_blueprint_health.py
+            unindexed = repo / "docs" / "specs" / "rogue-unregistered.md"
+            unindexed.write_text("# Unregistered\n", encoding="utf-8")
+            chk_unindexed = run_cli(
+                [sys.executable, str(bp / "scripts" / "check_blueprint_health.py"), "--root", str(bp), "--json"]
+            )
+            self.assertEqual(chk_unindexed.returncode, 1)
+            self.assertIn("[UNINDEXED_SPEC_FILE]", chk_unindexed.stdout)
+            unindexed.unlink()
+
+            saved_mem = (repo / "MEMORY.md").read_text(encoding="utf-8")
+            (repo / "MEMORY.md").write_text(saved_mem + ("x" * 9000), encoding="utf-8")
+            chk_oversize = run_cli(
+                [sys.executable, str(bp / "scripts" / "check_blueprint_health.py"), "--root", str(bp), "--json"]
+            )
+            self.assertEqual(chk_oversize.returncode, 1)
+            self.assertIn("[MEMORY_SIZE_LIMIT]", chk_oversize.stdout)
+            (repo / "MEMORY.md").write_text(saved_mem, encoding="utf-8")
+
+    def test_one_command_install_init_and_docware_cli_shortcuts(self) -> None:
+        docware_bin = REPO_ROOT / "docware"
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            fake_home = ws / "home"
+            (fake_home / ".claude").mkdir(parents=True)
+
+            # 1. Global install auto-creates ~/.local/bin/docware completely decoupled from source clone
+            g_inst = run_cli(
+                [
+                    "bash",
+                    str(INSTALL_SH),
+                    "--home",
+                    str(fake_home),
+                    "--no-path-probe",
+                    "--json",
+                ]
+            )
+            self.assertEqual(g_inst.returncode, 0, g_inst.stderr + g_inst.stdout)
+            global_cli = fake_home / ".local" / "bin" / "docware"
+            self.assertTrue(global_cli.is_file(), f"Missing global CLI launcher: {global_cli}")
+            self.assertNotIn(str(REPO_ROOT), global_cli.read_text(encoding="utf-8"))
+            self.assertTrue((fake_home / ".agents" / ".docware-runtime" / "scripts" / "install_skills.py").is_file())
+
+            # Decoupled global_cli can initialize a standalone repo directly without REPO_ROOT
+            decoupled_repo = ws / "decoupled-app"
+            decoupled_repo.mkdir()
+            decoupled_init = run_cli(
+                [sys.executable, str(global_cli), "init", str(decoupled_repo), "--home", str(fake_home), "--json"],
+                cwd=decoupled_repo,
+            )
+            self.assertEqual(decoupled_init.returncode, 0, decoupled_init.stderr + decoupled_init.stdout)
+            self.assertTrue((decoupled_repo / "MEMORY.md").is_file())
+            self.assertTrue((decoupled_repo / "blueprint" / "blueprint.manifest.json").is_file())
+
+            # 2. Positional project path + --init + --install-gates + automatic Chinese detection from README.md
+            repo = ws / "quick-service"
+            repo.mkdir()
+            git_env = init_git_repo(repo)
+            (repo / "README.md").write_text("# 极简订单服务\n\n支持一键启动。\n", encoding="utf-8")
+
+            p_inst = run_cli(
+                [
+                    "bash",
+                    str(INSTALL_SH),
+                    str(repo),
+                    "--init",
+                    "--install-gates",
+                    "--home",
+                    str(fake_home),
+                    "--no-path-probe",
+                    "--json",
+                ],
+                cwd=repo,
+                env=git_env,
+            )
+            self.assertEqual(p_inst.returncode, 0, p_inst.stderr + p_inst.stdout)
+            p_payload = json.loads(p_inst.stdout)
+            self.assertEqual(p_payload["language"], "zh")
+            self.assertTrue((repo / "MEMORY.md").is_file())
+            self.assertTrue((repo / "docs" / "specs" / "INDEX.md").is_file())
+            self.assertTrue((repo / "blueprint" / "blueprint.manifest.json").is_file())
+            self.assertTrue((repo / "blueprint" / "scripts" / "docware_cli.py").is_file())
+            self.assertTrue((repo / ".git" / "hooks" / "pre-commit").is_file())
+            self.assertIn("跨 Agent 共享热记忆", (repo / "MEMORY.md").read_text(encoding="utf-8"))
+
+            # Map app/*.py in contract-map.json and commit baseline
+            cmap_path = repo / "blueprint" / "03-确定性契约与验收标尺" / "contract-map.json"
+            cmap = json.loads(cmap_path.read_text(encoding="utf-8"))
+            cmap["contracts"] = [
+                {
+                    "contract_id": "C-01",
+                    "repository": "main",
+                    "authority": "confirmed",
+                    "reconciliation": "aligned",
+                    "lifecycle": "active",
+                    "code_globs": ["app/*.py"],
+                    "doc_anchors": ["01-活态产品终态书/00-产品全景与核心原则.md"],
+                    "acceptance_ids": ["AC-01"],
+                    "source_assertions": [],
+                }
+            ]
+            cmap_path.write_text(json.dumps(cmap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            run_cli(["git", "add", "-A"], cwd=repo, env=git_env)
+            c_base = run_cli(["git", "commit", "-m", "chore: init quick-service"], cwd=repo, env=git_env)
+            self.assertEqual(c_base.returncode, 0, c_base.stderr + c_base.stdout)
+
+            # 3. Zero-flag daily commands via global_cli & bash docware (`docware`, `focus`, `note`, `log`, `spec`, `check`, `receipt`)
+            boot_default = run_cli([sys.executable, str(global_cli)], cwd=repo)
+            self.assertEqual(boot_default.returncode, 0, boot_default.stderr + boot_default.stdout)
+            self.assertIn("DOCWARE HOT MEMORY BOOT", boot_default.stdout)
+
+            self.assertEqual(
+                run_cli(["bash", str(docware_bin), "focus", "推进极简 CLI 端到端闭环"], cwd=repo).returncode,
+                0,
+            )
+            self.assertEqual(
+                run_cli(["bash", str(docware_bin), "note", "回调接口严禁无幂等键写库"], cwd=repo).returncode,
+                0,
+            )
+            self.assertEqual(
+                run_cli(["bash", str(docware_bin), "log", "完成极简记忆写穿验证", "--agent", "gemini"], cwd=repo).returncode,
+                0,
+            )
+            sp_new = run_cli(
+                ["bash", str(docware_bin), "spec", "极简队列任务书", "--slug", "quick-queue", "--date", "20261216", "--json"],
+                cwd=repo,
+            )
+            self.assertEqual(sp_new.returncode, 0, sp_new.stderr + sp_new.stdout)
+            created_id = json.loads(sp_new.stdout)["spec_id"]
+            self.assertEqual(created_id, "SPEC-20261216-quick-queue")
+
+            self.assertEqual(
+                run_cli(["bash", str(docware_bin), "spec", "done", created_id], cwd=repo).returncode,
+                0,
+            )
+            self.assertIn("`verified`", (repo / "docs" / "specs" / "INDEX.md").read_text(encoding="utf-8"))
+            self.assertEqual(
+                run_cli(["bash", str(docware_bin), "spec", "fold", created_id], cwd=repo).returncode,
+                0,
+            )
+            self.assertIn("`folded`", (repo / "docs" / "specs" / "INDEX.md").read_text(encoding="utf-8"))
+
+            chk = run_cli(["bash", str(docware_bin), "check"], cwd=repo)
+            self.assertEqual(chk.returncode, 0, chk.stderr + chk.stdout)
+
+            # 4. Zero-flag `docware receipt` auto-discovers ./blueprint and defaults disposition to no_doc_impact
+            (repo / "app").mkdir()
+            (repo / "app" / "worker.py").write_text("def run() -> bool:\n    return True\n", encoding="utf-8")
+            run_cli(["git", "add", "app/worker.py", "MEMORY.md", "docs/specs"], cwd=repo, env=git_env)
+            rcp = run_cli(
+                [
+                    "bash",
+                    str(docware_bin),
+                    "receipt",
+                    "新增内部 worker 辅助函数且对外契约不变",
+                    "--cmd",
+                    f"{shlex.quote(sys.executable)} -c pass",
+                ],
+                cwd=repo,
+                env=git_env,
+            )
+            self.assertEqual(rcp.returncode, 0, rcp.stderr + rcp.stdout)
+            c_feat = run_cli(["git", "commit", "-m", "feat: add worker"], cwd=repo, env=git_env)
+            self.assertEqual(c_feat.returncode, 0, c_feat.stderr + c_feat.stdout)
+
+            # 5. Global uninstall removes ~/.local/bin/docware and ~/.agents/.docware-runtime cleanly
+            g_uninst = run_cli(
+                [
+                    "bash",
+                    str(INSTALL_SH),
+                    "--home",
+                    str(fake_home),
+                    "--no-path-probe",
+                    "--uninstall",
+                ]
+            )
+            self.assertEqual(g_uninst.returncode, 0, g_uninst.stderr)
+            self.assertFalse(global_cli.exists())
+            self.assertFalse((fake_home / ".agents" / ".docware-runtime").exists())
 
 
 if __name__ == "__main__":

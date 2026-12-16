@@ -125,12 +125,15 @@ AGENT_METADATA_PREFIXES = (
     ".dsh/",
     ".comate/",
     ".github/skills/",
+    "docs/memory/",
+    "docs/specs/",
 )
 
 AGENT_METADATA_FILES = {
     "AGENTS.md",
     "CLAUDE.md",
     "GEMINI.md",
+    "MEMORY.md",
     ".github/copilot-instructions.md",
     ".github/workflows/docware-blueprint-gate.yml",
 }
@@ -139,6 +142,8 @@ ROGUE_SPEC_EXEMPT_NAMES = {
     "AGENTS.md",
     "CLAUDE.md",
     "GEMINI.md",
+    "MEMORY.md",
+    "INDEX.md",
     "README.md",
     "README.zh-CN.md",
     "GLOSSARY.md",
@@ -2266,6 +2271,7 @@ def validate_blueprint(
         "snapshot_board": 100,
         "default_max": 400,
         "thin_pointer_max": 30,
+        "memory_max_bytes": 8192,
     }
     if isinstance(guardrails.get("line_limits"), dict):
         line_limits.update(guardrails["line_limits"])
@@ -2363,17 +2369,19 @@ def validate_blueprint(
 
     if check_managed_pointers:
         pointer_cap = int(line_limits["thin_pointer_max"])
+        memory_cap = int(line_limits.get("memory_max_bytes", 8192))
         for repo in manifest.get("managed_repos", []):
             if not isinstance(repo, dict) or not repo.get("path"):
                 continue
             repo_root = (root / str(repo["path"])).resolve()
             if not repo_root.is_dir():
                 continue
+            repo_label = repo.get("id", repo["path"])
             for ptr_rel in repo.get("thin_pointers", []):
                 ptr_path = repo_root / str(ptr_rel)
                 if not ptr_path.is_file():
                     errors.append(
-                        f"[MISSING_THIN_POINTER] {repo.get('id', repo['path'])}:{ptr_rel}"
+                        f"[MISSING_THIN_POINTER] {repo_label}:{ptr_rel}"
                     )
                 else:
                     pointer_text = ptr_path.read_text(encoding="utf-8")
@@ -2381,13 +2389,35 @@ def validate_blueprint(
                         pointer_text = strip_docware_managed_block(pointer_text)
                     except ValueError as exc:
                         errors.append(
-                            f"[DOCWARE_MANAGED_BLOCK_MARKERS] {repo.get('id', repo['path'])}:{ptr_rel}: {exc}"
+                            f"[DOCWARE_MANAGED_BLOCK_MARKERS] {repo_label}:{ptr_rel}: {exc}"
                         )
                     ptr_lines = len(pointer_text.splitlines())
                     if ptr_lines > pointer_cap:
                         errors.append(
-                            f"[THIN_POINTER_LIMIT] {repo.get('id', repo['path'])}:{ptr_rel} has {ptr_lines} pointer lines outside the Docware managed block (max {pointer_cap})"
+                            f"[THIN_POINTER_LIMIT] {repo_label}:{ptr_rel} has {ptr_lines} pointer lines outside the Docware managed block (max {pointer_cap})"
                         )
+            mem_path = repo_root / "MEMORY.md"
+            if mem_path.is_file():
+                mem_size = len(mem_path.read_bytes())
+                if mem_size > memory_cap:
+                    errors.append(
+                        f"[MEMORY_SIZE_LIMIT] {repo_label}:MEMORY.md is {mem_size} bytes (max {memory_cap}; rotate older log items via manage_memory.py)"
+                    )
+            specs_dir = repo_root / "docs" / "specs"
+            if specs_dir.is_dir():
+                specs_index = specs_dir / "INDEX.md"
+                spec_mds = [p.name for p in sorted(specs_dir.glob("*.md")) if p.name != "INDEX.md"]
+                if spec_mds and not specs_index.is_file():
+                    errors.append(
+                        f"[MISSING_SPECS_INDEX] {repo_label}:docs/specs/INDEX.md is required when docs/specs/*.md files exist"
+                    )
+                elif specs_index.is_file() and spec_mds:
+                    idx_text = specs_index.read_text(encoding="utf-8", errors="replace")
+                    for spec_name in spec_mds:
+                        if spec_name not in idx_text:
+                            errors.append(
+                                f"[UNINDEXED_SPEC_FILE] {repo_label}:docs/specs/{spec_name} is not registered in docs/specs/INDEX.md"
+                            )
 
     errors.extend(validate_contract_integrity(
         root, manifest, layout, git_context=git_context

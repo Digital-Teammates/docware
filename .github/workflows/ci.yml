@@ -42,8 +42,10 @@ jobs:
             scripts/install_skills.py \
             scripts/package_zips.py \
             skills/docware-fold/scripts/check_blueprint_health.py \
+            skills/docware-fold/scripts/docware_cli.py \
             skills/docware-fold/scripts/init_blueprint.py \
             skills/docware-fold/scripts/install_gates.py \
+            skills/docware-fold/scripts/manage_memory.py \
             skills/docware-fold/scripts/record_receipt.py \
             tests/test_docware_suite.py \
             examples/invoice-hub/run_demo.py

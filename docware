@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Unified one-command Docware CLI launcher.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export DOCWARE_REPO_ROOT="$SCRIPT_DIR"
+
+if command -v python3 >/dev/null 2>&1 && python3 -c "import sys" >/dev/null 2>&1; then
+  PYTHON_BIN="python3"
+elif command -v python >/dev/null 2>&1 && python -c "import sys" >/dev/null 2>&1; then
+  PYTHON_BIN="python"
+else
+  echo "Error: Python 3.9+ is required to run docware." >&2
+  exit 1
+fi
+
+exec "$PYTHON_BIN" "$SCRIPT_DIR/skills/docware-fold/scripts/docware_cli.py" "$@"

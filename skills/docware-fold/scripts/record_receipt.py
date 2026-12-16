@@ -35,10 +35,10 @@ AGENT_METADATA_PREFIXES = (
     ".clinerules/", ".roo/", ".kilocode/", ".continue/", ".goose/",
     ".kiro/", ".openhands/", ".trae/", ".codebuddy/", ".workbuddy-ai/",
     ".qoder/", ".lingma/", ".qwen/", ".iflow/", ".codeartsdoer/",
-    ".dsh/", ".comate/", ".github/skills/",
+    ".dsh/", ".comate/", ".github/skills/", "docs/memory/", "docs/specs/",
 )
 AGENT_METADATA_FILES = {
-    "AGENTS.md", "CLAUDE.md", "GEMINI.md",
+    "AGENTS.md", "CLAUDE.md", "GEMINI.md", "MEMORY.md",
     ".github/copilot-instructions.md",
     ".github/workflows/docware-blueprint-gate.yml",
 }

@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# One-click POSIX installer for Docware Skills, Multi-Entrypoint Bridges (Lock 1), and Physical Gates (Lock 2).
+# One-click POSIX installer for Docware Skills, Unified `docware` CLI, Multi-Agent Bridges, and Physical Gates.
 #
-# Usage:
-#   ./install.sh                                                        # Auto-detect installed agents (global)
-#   ./install.sh -a agy,claude,codex,cursor,copilot                     # Install to specific agents
-#   ./install.sh -a cn                                                  # Install to domestic coding agents
-#   ./install.sh --all                                                  # Install to all 29 supported targets
-#   ./install.sh -p /path/to/your/project -a agy,claude,codex --lang zh # Project skills + Lock 1 bridges
-#   ./install.sh -p /path/to/your/project -a agy,claude --install-gates # Project skills + Lock 1 + Lock 2 Git/CI gates
-#   ./install.sh --list                                                 # List supported agents & detection status
-#   ./install.sh -p /path/to/project -a agy,claude --uninstall          # Cleanly remove skills, bridges & gates
+# Quick Usage:
+#   ./install.sh                                   # Global install: auto-detect agents + install ~/.local/bin/docware
+#   ./install.sh /path/to/your/project             # Project lite install: skills + bridges + MEMORY.md + host sync
+#   ./install.sh /path/to/your/project --init      # Project full setup: above + embedded ./blueprint
+#   ./install.sh /path/to/your/project --init --install-gates  # Full setup + Git pre-commit & CI workflow gates
+#   ./install.sh --list                            # List supported agents & detection status
+#   ./install.sh /path/to/your/project --uninstall # Cleanly remove skills, bridges & gates
 
 set -euo pipefail
 

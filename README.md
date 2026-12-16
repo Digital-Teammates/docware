@@ -1,323 +1,233 @@
 # Docware
 
-Docware adds enforceable project-contract and evidence gates to AI coding-agent repositories. At local commit and CI, it can block unreported source drift, unmapped new files, destructive DDL in normal startup paths, and destructive migrations that lack recovery evidence.
-
-Four composable Agent Skills maintain the project-side Blueprint; optional Git hooks and CI checks turn confirmed contracts into verifiable delivery constraints.
-
 **Software is defined in language. Code is its runtime output.**
-*The Living Blueprint holds normative intent and contracts; code executes them; tests and verification evidence prove they match.*
+*`MEMORY.md` holds live cross-agent hot memory, `docs/specs/` holds iterative task designs, the `Living Blueprint` holds confirmed product intent and deterministic contracts, and tests plus commit receipts prove code and descriptions match.*
 
 English | [简体中文](./README.zh-CN.md)
 
-**Quick Navigation**: [60-Second Example](#a-60-second-end-to-end-example) · [Quick Start & Tutorial](#quick-start--5-minute-hands-on-tutorial) · [Troubleshooting](#common-gate-errors--one-step-troubleshooting) · [Living Blueprint](#living-blueprint-the-project-side-knowledge-structure) · [Four Skills](#using-the-four-skills-routing--write-authority) · [Optional Guardrails](#optional-engineering-guardrails-host-managed)
+**Quick Navigation**: [Quick Start](#quick-start) · [Daily CLI Cheatsheet](#daily-zero-flag-docware-cli-cheatsheet) · [60-Second Example](#a-60-second-end-to-end-example) · [Project Knowledge Layout](#living-blueprint-and-three-tier-knowledge-layout) · [Four-Skill Protocol](#using-the-four-skills-routing-tiers-and-write-authority) · [Contract Gates & Troubleshooting](#optional-contract-gates-receipts-and-troubleshooting) · [Install & Compatibility Reference](#advanced-install-multi-repo-and-compatibility-reference)
 
-Docware is a **collection of four composable Agent Skills** for existing AI Coding Agents. The Skills guide a host agent to audit a codebase, organize confirmed software knowledge into a project-side Living Blueprint, plan changes against it, and implement and verify them. Docware does not provide its own agent, model runtime, context manager, task scheduler, database service, or dashboard; execution and orchestration remain with the host agent and its native tools.
+Docware is a **collection of four composable Agent Skills plus a zero-flag `docware` CLI** for existing AI Coding Agents (pure local Markdown + Python standard library, daemon-free, zero third-party packages). It includes no proprietary agent runtime, scheduler, or database; reasoning, tool calls, and worker orchestration stay with your host coding agent.
 
-When humans build software with AI coding agents, the knowledge that defines the product—business rules, edge-case decisions, API contracts, defect rulings, and acceptance criteria—scatters across chat transcripts, stale PRDs, commit messages, and developer memory. Every fresh agent session starts half-blind and risks breaking undocumented invariants.
+When you build software across multiple AI coding agents, business rules, pitfalls, and active tasks scatter across chat windows and private host memory folders—making every new session start half-blind. Docware solves this with a **three-tier progressive model** that keeps **everyday coding zero-ceremony**:
 
-Docware keeps its deliverable separate from the artifacts created in a target repository: the four Skills are the product; the Living Blueprint is the project-side document structure they help maintain; helper scripts only support installation, initialization, checks, packaging, and optional Git/CI guardrails.
-
-| Layer | Role in Docware | Concrete Artifact |
+| Governance Tier | Repository Artifact | Daily Frequency & Role |
 | :--- | :--- | :--- |
-| **1. Core Deliverable** | Four composable Agent Skills for existing coding agents: audit, fold, plan, and execute. | docware-audit · docware-fold · docware-plan · docware-exec |
-| **2. Project-Side Knowledge Format** | A Markdown document structure that the Skills help the host agent maintain in the target repository; it is not a Docware service or runtime. | **Living Blueprint** (four active layers + read-only archive) |
-| **3. Optional Helpers** | Small installation, initialization, validation, packaging, and optional Git/CI guardrail tools. They support the Skills and do not replace host-agent capabilities. | Installer · Python scripts · optional L1-L3 guardrails |
+| **Tier 1 · Cross-Agent Hot Memory** | `MEMORY.md` (`<= 8 KB`) + `docs/memory/` | **Every-turn write-through**: takes over private host memories across Claude Code, Gemini, Codex, Antigravity, Cursor, Kiro, WorkBuddy, and more; auto-rotates >20 entries or >8 KB overflow into monthly changelogs for zero-amnesia handoffs. |
+| **Tier 2 · Staged Task Specs** | `docs/specs/INDEX.md` + `SPEC-*.md` | **Multi-turn feature iteration**: evolves freely across `draft -> in_progress -> verified` **without forcing Blueprint folds or reconciliation receipts on every turn**. |
+| **Tier 3 · Living Blueprint & Gates** | `blueprint/01..04` + optional Git/CI gates | **Milestone folding & contract enforcement**: folded in place when a milestone closes (`verified -> folded`) or invariants/One-Way Doors change; blocks unreported source drift, unmapped new files, and destructive startup DDL at commit and CI. |
 
 *Note: `README.md` and `README.zh-CN.md` are maintained as strict bilingual mirrors of the same product definition.*
+
+## Quick Start
+
+**Requirements**: `Python 3.9+` (standard library only; no `pip install` or `npm install`); `Git 2.38+` is required when enabling optional `L2/L3` merge-tree physical gates.
+
+```bash
+git clone https://github.com/Digital-Teammates/docware.git
+cd docware
+```
+
+### Step 1: Two Commands to Install Globally & Onboard Any Repository
+
+```bash
+# 1. Install once globally: auto-detects installed local agents and installs `~/.local/bin/docware`
+./install.sh
+
+# 2. Inside any repository, onboard in one command (auto-detects en/zh, wires agent bridges + MEMORY.md + host memory pointers + embedded blueprint/)
+cd /path/to/your/repo
+docware init                  # Full setup (add --gates to also wire Git pre-commit & CI gates)
+# Or: docware init --lite     # Lite setup (Cross-Agent MEMORY.md + docs/specs/ only, no 4-layer Blueprint yet)
+# Or directly from the docware clone: ./install.sh /path/to/your/repo --init
+```
+
+### Step 2: Talk in Plain Language inside Any Coding Agent
+
+Open any coding agent in `/path/to/your/repo`—**no manual script invocations are needed during daily coding**:
+
+1. **First-Time Read-Only Takeover Audit (triggers `docware-audit`, zero file edits)**:
+   ```text
+   Audit this repository read-only under the Docware protocol: identify its actual delivery form factor and minimum compatible runtime versions, surface all conflicts between live code, existing docs, and private memories, and give me bounded Ruling Cards.
+   ```
+2. **Confirm Rulings & Align Baseline (triggers `docware-fold`)**:
+   ```text
+   Treat current live code behavior as authoritative, enable Git/CI and real test gates, archive superseded docs into Layer 99, map active contracts, update root README.md with a runnable human-first quickstart, and pass Blueprint health checks.
+   ```
+3. **Daily Evolution & Cross-Agent Handoff (Automatic Three-Lane Routing)**:
+   - **Small bugfixes / internal refactors**: ask in plain language; the agent takes the 5-condition Lightweight lane and writes progress through to `MEMORY.md` with zero Blueprint churn.
+   - **Multi-turn feature designs**: ask the agent to iterate in `docs/specs/`, folding into `blueprint/` only at milestone closure.
+   - **Switching to another Coding Agent**: open the new tool and say `"Continue the active task and pass all verification gates"` (reads `MEMORY.md` + `docs/specs/INDEX.md` automatically and never opens Layer 99 cold archives).
+
+### 5-Second Zero-Config Sandbox Replay (No AI Agent Needed)
+
+To see Docware in action before touching any project, run the bundled [InvoiceHub reproducible demonstration](./examples/invoice-hub/README.md) in an isolated temporary Git sandbox (5 evolution rounds + constant-drift block + startup `DROP TABLE` block):
+
+```bash
+python3 examples/invoice-hub/run_demo.py
+# Expected JSON output includes "evolution_rounds_passed": 5, "contract_drift_blocked": true, "overall": "PASS"
+```
+
+## Daily Zero-Flag `docware` CLI Cheatsheet
+
+Your coding agent runs Docware automatically from natural-language prompts. When you want to check state, jot down a pitfall, or stage a commit receipt yourself, use short `docware` commands inside any project:
+
+```bash
+docware                                        # Show hot MEMORY.md, >14-day staleness warning, and active specs
+docware focus "Harden payment webhook idempotency"     # Update the single active focus line
+docware note "Async jobs must carry idempotency keys"  # Save a pitfall/ruling to MEMORY.md (refreshes host pointers)
+docware log "Implemented retry queue and unit tests"   # Save session progress (auto-rotates >20 rows or >8 KB)
+docware spec "Idempotent Retry Queue Design"   # Create & register an in_progress spec under docs/specs/
+docware spec done SPEC-20261216-Idempotent-Retry-Queue-Design  # Mark verified (`docware spec fold` after folding)
+docware check                                  # Validate MEMORY.md <=8 KB, spec index parity, and Blueprint health
+docware receipt "Internal refactor" --cmd "pytest -q"  # Auto-locate Blueprint and stage a Git commit receipt
+```
 
 ## A 60-Second End-to-End Example
 
 Suppose you tell your coding agent: *"Change unpaid order cancellation from 30 minutes to 15 minutes, and release reserved inventory immediately."*
 
-Without Docware, the agent guesses unspecified edge cases, edits a constant in code, leaves an old PRD saying `30 minutes`, and buries the change in today's chat window. Next week, another session reads the old PRD and "fixes" the code back to `30 minutes`.
-
-With Docware (`solo` default mode):
-
-1. **Check Business Ambiguities & Fold Normative Intent (`docware-fold`)**: Checks existing Layer 1 rules first and confirms unstated business semantics with you instead of guessing (*"15 minutes from order creation; orders already in payment callback stay locked; existing open orders keep their original 30-minute window"*). Once confirmed, rewrites `01-end-state-spec/` **in place** to `15 minutes` and records the superseded `30-minute` rule + rationale in `02-decision-ledger/`.
-2. **Lock Deterministic Contract (`docware-plan`)**: Locks `POST /orders/{id}/cancel` (`409 ORDER_CANCEL_WINDOW_EXPIRED`), state transition `PENDING_PAYMENT -> CANCELLED`, and 5-column acceptance criterion `**AC-04**` in `03-contract-baseline/`, creating card `MIG-04` in `04-build-snapshot/` and passing `check_blueprint_health.py` (`exit 0`).
-3. **Implement, Verify & Seal (`docware-exec` -> `docware-fold`)**: Implements the route and test, runs repository tests (`exit 0`) plus `check_blueprint_health.py` (`exit 0`), and seals `**AC-04**` with the exact test command and exit result in Layer 4.
-4. **Zero-Chat Takeover Next Week**: Any brand-new coding agent session (Claude Code, Codex, Antigravity, Cursor, Copilot) reads `AGENTS.md -> Living Blueprint` and immediately knows the `15-minute` rule, why `30 minutes` was retired, the exact `409` schema, and which test proves `AC-04`.
-
-## Quick Start & 5-Minute Hands-On Tutorial
-
-**Delivery Form Factor & Requirements**: Docware is a purely local, daemon-free, zero-dependency toolkit consisting of **four Markdown Agent Skills plus Python standard-library CLI scripts** (no `pip install` or `npm install` required).
-- **Python**: Minimum compatible version `3.9+` (standard library only).
-- **Git**: `Git 2.38+` is required when enabling optional `L2/L3` merge-tree physical gates.
-
-```bash
-# Check local toolchain & clone repository
-python3 --version && git --version
-git clone https://github.com/<your-org>/docware.git
-cd docware
-```
-
-### Path A: 5-Second Zero-Config Sandbox Replay (No AI Agent Setup Needed)
-
-To see Docware work before touching any project, run the bundled [InvoiceHub reproducible demonstration](./examples/invoice-hub/README.md). It creates an isolated temporary Git sandbox, replays 5 rounds of synchronized code-and-contract evolution, and verifies two negative interceptions:
-
-```bash
-python3 examples/invoice-hub/run_demo.py
-```
-
-Expected output confirming your local environment and all core gates work:
-
-```json
-{
-  "evolution_rounds_passed": 5,
-  "contract_drift_blocked": true,
-  "startup_destructive_ddl_blocked": true,
-  "overall": "PASS"
-}
-```
-
-### Path B: End-to-End Hands-On Walkthrough in Your Real Repository
-
-#### Step 1: Install Docware into your target repository
-
-```bash
-# Install the 4 Skills + L1 multi-agent startup router (add --install-gates once a Blueprint exists to wire Git pre-commit & CI gates)
-./install.sh -p /path/to/your/repo -a agy,claude,codex,cursor
-
-# (Optional CLI-first bootstrap) Initialize an embedded Living Blueprint and run the health check directly;
-# or skip this command and let your Coding Agent run a read-only audit first in Step 2
-python3 skills/docware-fold/scripts/init_blueprint.py \
-  --root /path/to/your/repo/blueprint \
-  --topology embedded \
-  --lang en \
-  --name "MyService" \
-  --write-thin-pointers
-python3 /path/to/your/repo/blueprint/scripts/check_blueprint_health.py
-```
-
-#### Step 2: Copy-paste these prompts into your Coding Agent (Claude Code / Codex / Antigravity / Cursor)
-
-Open your coding agent inside `/path/to/your/repo` and run through a complete lifecycle:
-
-1. **First-Time Read-Only Takeover Audit (triggers `docware-audit`, zero file edits)**:
-   ```text
-   Audit this repository read-only under the Docware protocol: identify its actual delivery form factor and minimum compatible runtime versions, surface all conflicts between live code and existing docs, and give me bounded Ruling Cards.
-   ```
-2. **Confirm Rulings & Initialize Baseline (triggers `docware-fold`)**:
-   ```text
-   Ruling confirmed: treat current live code behavior as authoritative, initialize an embedded Living Blueprint, enable Git/CI and real test gates, archive superseded docs into Layer 99, map active contracts, update root README.md with a runnable human-first quickstart, verify Blueprint health, and commit the baseline.
-   ```
-3. **Daily Feature & Contract Evolution (runs `Fold -> Plan -> Exec -> Fold` with One-Way Door protection)**:
-   ```text
-   New requirement: shorten the unpaid order auto-cancellation window from 30 minutes to 15 minutes. Fold the rule change, lock the contract and AC tests, update README.md and the reconciliation receipt, and commit. (If any change hits a high-risk One-Way Door path such as auth/ or migrations/, the agent automatically halts at awaiting_one_way_door_approval until you approve the exact scope.)
-   ```
-4. **Zero-Chat Takeover in a Fresh Session Next Week (or in a Different Agent Tool)**:
-   ```text
-   Read the Living Blueprint Layer 4 focus board and active migration cards, implement the next ready item, and pass all verification gates. (Requires zero prior chat history and never opens Layer 99 cold archive files.)
-   ```
+1. **Clarify Ambiguities & Fold In Place (`docware-fold`)**: Checks existing Layer 1 rules and confirms unstated edge cases with you instead of guessing (*"15 minutes from order creation; orders in payment callback stay locked; existing open orders keep 30 minutes"*). Rewrites `01-end-state-spec/` in place to `15 minutes` and logs the retired `30-minute` rule + rationale in `02-decision-ledger/`.
+2. **Lock Deterministic Contract (`docware-plan`)**: Locks `POST /orders/{id}/cancel` (`409 ORDER_CANCEL_WINDOW_EXPIRED`), state transitions, and 5-column criterion `**AC-04**` in `03-contract-baseline/`, creates `MIG-04` in `04-build-snapshot/`, and passes `docware check`.
+3. **Implement, Verify & Seal (`docware-exec` -> `docware-fold`)**: Updates code and tests, passes test suites and Blueprint checks, seals `**AC-04**` with exact command evidence in Layer 4, and updates `MEMORY.md`.
+4. **Zero-Chat Takeover Next Week**: Any fresh agent session reads `MEMORY.md`, `AGENTS.md`, and `blueprint/` to pick up the `15-minute` rule, why `30 minutes` was retired, and the test proving `AC-04`.
 
 ### Three-Surface Documentation Positioning in Governed Repositories
 
-Docware avoids scattering duplicate `docs/DEVELOPER_GUIDE.md` files or incremental patch notes across a project, keeping three clean surfaces backed by one normative core:
+Docware avoids scattering duplicate `docs/DEVELOPER_GUIDE.md` files or patch notes, maintaining three clean surfaces backed by one normative core:
 
 | Surface | Primary Audience | What Belongs Here | Anti-Split-Brain Boundary |
 | :--- | :--- | :--- | :--- |
-| **`README.md`** (split out `docs/USER_GUIDE.md` only when tutorials outgrow one file) | **Human users, evaluators, new developers** | Exact delivery form factor (library / CLI / HTTP service), runtime requirements, **verified copy-pasteable quickstart example**, plain-language **currently active runtime rules & permissions**, and common troubleshooting | Never leaks unapproved `MIG-xx` pending targets or internal gate jargon into user sections; verified against code changes during `docware-fold` closeout |
-| **`AGENTS.md`** (and native IDE bridges) | **AI Coding Agents** | Startup routing thin pointer, 5-condition tier classification, Layer 99 cold-archive no-read rule, and gate commands | Strictly for agent workflow routing; humans never need to read it to use the software |
-| **`blueprint/01..04`** | **Architects, developers, AI Agents** | Layer 1 pure product truth; Layer 2 decision ledger & pitfalls; **Layer 3 developer architecture, module layout, runtime baseline, schemas & 5-column `AC-xx` matrix**; Layer 4 active `MIG-xx` cards & receipts | Single normative and architectural truth (replaces redundant `docs/DEVELOPER_GUIDE.md`); Layer 99 is a cold archive sink |
+| **`README.md`** (split out `docs/USER_GUIDE.md` only if tutorials outgrow one file) | **Human users, evaluators, new developers** | Exact delivery form factor (library / CLI / service), runtime requirements, **copy-pasteable quickstart**, currently active runtime rules, and troubleshooting | Never leaks unapproved `MIG-xx` pending targets or internal gate jargon; verified against code during `docware-fold` closeout |
+| **`AGENTS.md` + `MEMORY.md` + `docs/specs/`** | **AI Coding Agents (Unified Cross-Agent Memory)** | `AGENTS.md` routes startup; `MEMORY.md` (`<= 8 KB`) takes over private host memories via write-through sync; `docs/specs/INDEX.md` tracks staged task specs (`draft -> in_progress -> verified -> folded`) | Overflow auto-rotates into `docs/memory/CHANGELOG-YYYY-MM.md` with zero `reconciliation.json` commit friction |
+| **`blueprint/01..04`** | **Architects, developers, AI Agents** | Layer 1 pure product truth; Layer 2 decision ledger & pitfalls; **Layer 3 architecture baseline, APIs & 5-column `AC-xx` matrix**; Layer 4 `MIG-xx` cards & receipts | Folded in place only at milestone closure or normative business/contract shifts; Layer 99 is a cold archive sink |
 
+## Living Blueprint and Three-Tier Knowledge Layout
 
-## v1.5.0 Contract Mapping and Commit Receipts
-
-When you enable the optional L2/L3 gates, a code change must be reconciled against the project-side contract map. This is an explicit governance step, not an optional chat summary:
-
-- `contract-map.json` maps confirmed contracts to source paths, document anchors, acceptance IDs, and optional source assertions.
-- `reconciliation.json` is an append-only evidence ledger. Each receipt records the exact changed paths, an explicit disposition and reason, verification evidence, and any changed documentation anchors.
-- `record_receipt.py` collects staged paths, warns about newly added source files not covered by `code_globs` or `exclude_globs`, and appends a receipt. It does not invent the business disposition or rationale.
-
-Install the optional gates for a project:
-
-```bash
-./install.sh -p /path/to/your/repo -a agy,claude,codex,cursor --install-gates
+```text
+<repo>/                              # Managed repository root
+├── MEMORY.md                        # Tier 1: <=8 KB cross-agent shared hot memory (write-through over host silos)
+├── docs/
+│   ├── memory/CHANGELOG-YYYY-MM.md  # Auto-rotated monthly session handoff archive
+│   └── specs/                       # Tier 2: staged task specs (INDEX.md + SPEC-YYYYMMDD-*.md)
+└── blueprint/                       # Tier 3: 4-Layer Living Blueprint (or sibling <Project>-Blueprint/)
+    ├── blueprint.manifest.json      # Topology (embedded|standalone), collaboration_mode (solo|team) & guardrails
+    ├── AGENTS.md                    # Blueprint protocol (embedded maintains a managed routing block in ../AGENTS.md)
+    ├── 01-end-state-spec/           # Layer 1: current product behavior & domain glossary (zero code/SQL)
+    ├── 02-decision-ledger/          # Layer 2: superseded rules, rejected options & experiential red lines
+    ├── 03-contract-baseline/        # Layer 3: stack baseline, state machines, APIs, AC-xx & contract-map.json
+    ├── 04-build-snapshot/           # Layer 4: <=100-line focus board, AC seals, MIG-xx & reconciliation.json
+    ├── 99-historical-archive/       # Layer 99: cold archive sink; off-limits for reading during normal tasks
+    └── scripts/
+        ├── docware_cli.py               # Unified zero-flag CLI (init/boot/note/log/spec/check/receipt)
+        ├── manage_memory.py             # 8 KB hot-memory rotator, host pointer sync & staged-spec engine
+        ├── check_blueprint_health.py    # Structural, 8 KB cap, deep AC-table, shadow-spec & One-Way Door validator
+        ├── record_receipt.py            # Parent-SHA & staged-path reconciliation receipt helper
+        └── install_gates.py             # Optional L2 Git pre-commit & L3 multi-commit CI gate installer
 ```
 
-After staging an implementation change, generate its receipt:
+- **Three Truths Without Silent Overwrites**: Whenever **Normative Intent (Layer 1)**, **Engineering Contracts (Layer 3)**, and **Runtime Reality (`runtime_verified` vs. `static_code_read_only`)** diverge—or edge cases are unspecified—conflicts surface as bounded **Ruling Cards** (`<= 5` per round) for human decision rather than silent agent guesswork.
+- **Clean Active Truth + Supersession Trail**: Layer 1 is rewritten in place with zero patch-note clutter, while replaced rules are logged in Layer 2 (`00-rejected-alternatives.md`) with rationale and date, plus Layer 4 (`Recent 5 Blueprint Folds`).
+
+## Using the Four Skills: Routing, Tiers, and Write Authority
+
+### 1. Lifecycle Routing & Five-Condition Lightweight Fast Lane
+
+- **Three Primary Routing Lanes**:
+  - **Legacy Takeover**: `docware-audit` (read-only characterization + Ruling Cards) -> `docware-fold` (bootstrap Blueprint; pass `--require-smoke-gate` for `MIG-00` if runnable tests are absent).
+  - **Feature / Contract Evolution**: (`docware-fold` if Layer 1 shifts) -> `docware-plan` -> `docware-exec` -> `docware-fold`.
+  - **Defect / Drift Alignment**: (`docware-audit` if contested) -> `docware-fold` -> `docware-plan` -> `docware-exec` -> `docware-fold`.
+- **Three Change Tiers**:
+  - **Lightweight Tier**: Skips creating a `MIG-xx` card (edit code, pass gates, write through to `MEMORY.md`), permitted **only when ALL 5 conditions hold**: (1) zero Layer 1 business/permission/glossary change; (2) zero Layer 3 API/state-machine/`AC-xx` change; (3) zero change to observable runtime behavior covered by existing `AC-xx` boundaries (auth fallbacks, error semantics, cache TTL); (4) single repository only; (5) zero `ACMRD` paths matching `one_way_door_patterns` (defaults: `migrations/`, `alembic/`, `prisma/migrations`, `DROP TABLE`, `ALTER TABLE`, `auth/`, `security/`).
+  - **Standard Tier**: `docware-plan` locks Layer 3 contracts & 5-column `AC-xx` -> `docware-exec` implements & verifies -> `docware-fold` seals evidence.
+  - **High-Risk Tier**: Full `MIG-xx` card + Contract-First Waves (Wave 1 Producer exports contract before Wave 2 Consumer starts) and/or **per-card path-scoped One-Way Door approval** (`approved_by_human(@owner, YYYY-MM-DD, scope: auth/rbac.py)`, anchored to a literal path segment).
+
+### 2. Write-Authority Matrix & Circuit-Reset Protocol
+
+| Blueprint Target | Authorized Writer(s) | Governance Rule |
+| :--- | :--- | :--- |
+| **Layer 1 / Layer 2 / Layer 99** | **`docware-fold` only** | `Audit`, `Plan`, and `Exec` are strictly read-only (and Layer 99 is never read during normal tasks) |
+| **Layer 3 (`Contract Baseline`)** | `docware-fold` / `docware-plan` | `Fold` handles cross-layer business shifts; `Plan` locks technical schemas & 5-column `AC-xx` rows |
+| **Layer 4 (`Build Snapshot`)** | `docware-plan` / `docware-exec` / `docware-fold` | `Plan` defines card dependencies; `Exec` logs gate attempts; **`Fold` seals final `AC-xx` evidence** |
+
+- **Handoff & Circuit-Breaker Rules**: Any Blueprint mutation must leave `check_blueprint_health.py` exiting `0` before handoff. Missing external prerequisites halt immediately at attempt 0 as `blocked_by_env`; a deterministic gate failing after 2 repair attempts locks `circuit_broken`; resuming never deletes prior logs and requires appending a `circuit_reset` entry (`original_failing_gate`, `prior_root_cause`, `new_strategy`, `reset_approved_by`).
+
+## Optional Contract Gates, Receipts, and Troubleshooting
+
+When optional L2/L3 physical gates are enabled (`docware init --gates` or `./install.sh /path/to/repo --init --install-gates`), code and Blueprint commits reconcile against Layer 3 `contract-map.json` and the Layer 4 append-only `reconciliation.json` ledger (`MEMORY.md` and `docs/specs/` updates are exempt from receipt friction):
 
 ```bash
-python3 /path/to/your/repo/blueprint/scripts/record_receipt.py \
-  --root /path/to/your/repo/blueprint \
-  --repo /path/to/your/repo \
-  --disposition no_doc_impact \
-  --reason "Internal refactor; public behavior is unchanged." \
-  --verify-cmd "python3 -m unittest discover -s tests"
+# Stage your files, then run verification and stage a commit receipt in one command (defaults to no_doc_impact; --doc implies docs_updated)
+git add -A
+docware receipt "Internal refactor; public behavior unchanged" --cmd "python3 -m unittest discover -s tests"
+
+# When normative Blueprint docs or explicit dispositions (no_doc_impact | code_updated | docs_updated | docs_only | ruling_pending) apply:
+docware receipt "Shorten unpaid order cancel window to 15m" \
+  --type docs_updated \
+  --doc "01-end-state-spec/00-product-overview.md" \
+  --cmd "python3 -m unittest discover -s tests"
 ```
 
-Choose `disposition` and `reason` explicitly. Repeat `--verify` for additional evidence references, `--verify-cmd` for commands that must execute with exit code `0`, and `--docs-updated` for each changed normative Blueprint anchor. A new unmapped source path must be planned into `code_globs` or `exclude_globs` before it can be reconciled.
-
-### Local L2 versus CI L3 responsibilities
-
-- **L2 local gate** checks the current staged delta. For an ordinary commit, the receipt must exactly match that commit's changed paths. After a conflicted merge, the checker compares the automatic merge tree with the resolved index and requires a separate receipt for code/document resolution-only paths, bound to the merge's first-parent `base_commit`. A conflict limited to `reconciliation.json` combines the branch ledgers without a duplicate business receipt.
-- **Automatic merge hook forwarding** is also handled: Git may run `pre-merge-commit` before writing `MERGE_HEAD`. When a hook chain forwards into `pre-commit`, Docware recognizes `GIT_REFLOG_ACTION=merge ...` and compares the index against Git's automatic merge tree, rather than misclassifying a multi-commit branch as one ordinary commit.
-- **L3 CI gate** checks the complete PR or push commit range, commit by commit. A local `git commit --no-verify` bypasses a local hook; it does not bypass a required CI status check. Protect the default branch with required status checks and reviews.
-
-Merge-tree validation requires **Git 2.38 or newer**. Destructive migrations additionally require an active, path-scoped approval and recovery details: `data_preservation`, `idempotency`, and `rollback_plan`. `--run-gates` executes the configured argv-array verification commands with `shell=False`; it does not convert shell command strings into trusted commands. These gates run against each managed repository's live working tree, not a materialized staged snapshot. Do not treat the result as proof of staged contents when a file is partially staged; stage the complete file before relying on the gate result.
+- **Local L2 vs. CI L3 (`Git 2.38+`)**: L2 `pre-commit` validates the staged delta (handling `MERGE_HEAD` and `GIT_REFLOG_ACTION=merge` merge trees so clean merges need no duplicate receipt and conflicted merges only reconcile resolution deltas; note `--run-gates` executes configured argv arrays with `shell=False` on the live worktree, so stage modified files completely). L3 GitHub Actions validates full PR/push commit ranges commit-by-commit so `--no-verify` cannot bypass protected branches.
 
 ### Common Gate Errors & One-Step Troubleshooting
 
 | Gate Error Code | Plain-Language Meaning | One-Step Fix |
 | :--- | :--- | :--- |
-| `[CODE_DOC_SYNC_REQUIRED]` / `[DOC_CODE_SYNC_REQUIRED]` | Staged code or normative doc changes lack a `reconciliation.json` receipt bound to the pre-change `HEAD` SHA and exact changed paths | Stage all intended files (`git add`), then run `record_receipt.py` with explicit `--disposition`, `--reason`, and `--verify-cmd` |
-| `[UNMAPPED_NEW_CODE_FILE]` | A newly added source file matches neither any contract's `code_globs` nor `exclude_globs` in `contract-map.json` | Map the path/glob under the owning contract's `code_globs` (or `exclude_globs` for non-contract support files) in Layer 3 `contract-map.json` and stage it |
-| `[CONTRACT_ASSERTION_DRIFT]` | Source code failed a `contains`, `not_contains`, or `regex` assertion on an active `confirmed` + `aligned` contract | Revert the accidental code drift, or run `docware-fold` / `docware-plan` to update the Blueprint rule, contract assertion, and receipt together |
-| `[ONE_WAY_DOOR_BLOCKED]` | Added, modified, renamed, or deleted a file matching `auth/`, `security/`, `migrations/`, `DROP/ALTER TABLE`, or the protected CI workflow without active scoped human approval | Ask the human owner for approval, then record `approved_by_human(@owner, 2026-12-13, scope: <concrete_path>)` on the active Layer 4 `MIG-xx` card |
-| `[BOOT_PATH_DESTRUCTIVE_DDL]` / `[MIGRATION_DATA_PRESERVATION_MISSING]` | Placed `DROP TABLE` / `TRUNCATE` inside startup `schema.sql`, or omitted recovery fields on a destructive one-shot migration card | Move destructive DDL into a one-shot `migrations/` script and populate non-empty `data_preservation`, `idempotency`, and `rollback_plan` on the approved `MIG-xx` card |
-| `[GIT_CHECK_ERROR] ... Git 2.38+` | Local or CI Runner Git is older than `2.38` when merge-tree comparison is invoked | Upgrade Git to `2.38` or newer (`git --version`) and rerun |
+| `[CODE_DOC_SYNC_REQUIRED]` / `[DOC_CODE_SYNC_REQUIRED]` | Staged code or Blueprint changes lack a `reconciliation.json` receipt bound to `HEAD` and exact changed paths | Stage all intended files (`git add`), then run `docware receipt "reason" --cmd "test command"` (add `--type docs_only` for doc-only edits) |
+| `[UNMAPPED_NEW_CODE_FILE]` | Newly added source file matches neither any contract's `code_globs` nor `exclude_globs` | Add the path/glob to the owning contract's `code_globs` (or `exclude_globs` for non-contract helpers) in Layer 3 `contract-map.json` and stage it |
+| `[CONTRACT_ASSERTION_DRIFT]` | Source code failed a `contains`, `not_contains`, or `regex` assertion on an active `confirmed` + `aligned` contract | Revert accidental drift, or run `docware-fold` / `docware-plan` to update the Blueprint rule, assertion, and receipt together |
+| `[ONE_WAY_DOOR_BLOCKED]` | Touched `auth/`, `security/`, `migrations/`, `DROP/ALTER TABLE`, or the protected CI workflow without active scoped approval | Obtain human approval and record `approved_by_human(@owner, 2026-12-16, scope: <concrete_path>)` on the active Layer 4 `MIG-xx` card |
+| `[BOOT_PATH_DESTRUCTIVE_DDL]` / `[MIGRATION_DATA_PRESERVATION_MISSING]` | Placed destructive DDL inside startup `schema.sql`, or omitted recovery fields on a destructive migration card | Move destructive DDL into a one-shot `migrations/` script and populate `data_preservation`, `idempotency`, and `rollback_plan` on the approved `MIG-xx` card |
+| `[MEMORY_SIZE_LIMIT]` / `[UNINDEXED_SPEC_FILE]` | Root `MEMORY.md` exceeds `8192` bytes, or a `docs/specs/*.md` file is missing from `docs/specs/INDEX.md` | Run `docware log "rotate memory"` to auto-archive overflow, or `docware spec "<Title>"` to register the staged spec |
+| `[GIT_CHECK_ERROR] ... Git 2.38+` | Local or CI Runner Git is older than `2.38` during merge-tree comparison | Upgrade Git to `2.38+` (`git --version`) and rerun |
 
-## Living Blueprint: The Project-Side Knowledge Structure
+## Guardrail Boundaries & Effectiveness Metrics
 
-```text
-<Project>-Blueprint/                 # or <repo>/blueprint/ in embedded topology
-├── blueprint.manifest.json          # Topology, collaboration_mode (solo|team), repos & guardrails
-├── AGENTS.md                        # Root protocol (embedded puts <=30-line thin pointer at ../AGENTS.md)
-├── 01-end-state-spec/               # Layer 1: current product behavior & domain glossary (zero code/SQL)
-├── 02-decision-ledger/              # Layer 2: superseded rules, rejected options & experiential red lines
-├── 03-contract-baseline/            # Layer 3: stack baseline, UX states, state machines, APIs & AC-xx matrix
-├── 04-build-snapshot/               # Layer 4: <=100-line focus board, AC seal table & MIG-xx work cards
-├── 99-historical-archive/           # Layer 99: cold archive sink; off-limits for reading during normal tasks
-└── scripts/
-    ├── check_blueprint_health.py    # L2 structural, AC-table, shadow-spec & scoped One-Way Door validator
-    ├── install_gates.py             # Optional L2 Git pre-commit & L3 multi-commit CI gate installer
-    └── record_receipt.py            # Staged-path receipt helper for embedded & standalone Blueprints
-```
+- **Collaboration Modes & Four Verification Categories**: Defaults to `solo` mode; in opt-in `team` mode Docware defines card ownership and receipt format while the host agent manages native workers/worktrees. Verification splits across **Structural Integrity** (`check_blueprint_health.py`), **Contract Consistency** (producer schema + consumer typecheck), **Knowledge Quality** (`Audit/Plan` + human rulings), and **Runtime Conformance** (repository test suites).
+- **Honest `L1-L3` Boundaries**:
+  - **L1 (`AGENTS.md` + 17 Native Agent Rule Bridges)**: Non-destructive `AGENTS.md` block, `@./AGENTS.md` native imports (`CLAUDE.md`, `GEMINI.md`), shared blocks (`.github/copilot-instructions.md`, `.trae/rules/project_rules.md`), and dedicated rule files (Cursor, Windsurf, Kiro, WorkBuddy, Cline, Roo, Kilo, Continue, CodeBuddy, Qoder, Lingma, Comate) with atomic rollback and `.agents/.docware-install.json` hand-edit protection (soft prompt guidance).
+  - **L2 (Local `pre-commit` Fail-Closed Gate)**: Exits `0` pass / `1` violation / `2` check error across `ACMRD` and rejects global wildcard scopes (bypassable locally via `--no-verify`; does not authenticate approver identity).
+  - **L3 (`.github/workflows/docware-blueprint-gate.yml` + Branch Protection)**: Fail-closed across PRs, multi-commit pushes, and zero-delta branches (`standalone` checks out `vars.DOCWARE_BLUEPRINT_REPO` and exits `2` `[MISSING_BLUEPRINT_CHECKER]` if absent); pair with GitHub Required Reviews and `CODEOWNERS` for platform-authenticated approvals.
+- **Lean Six-Link Traceability & Dual Core Metrics**: Links `Ruling Origin -> Layer 1 Rule -> Layer 3 Contract & AC-xx -> MIG-xx + Git SHA -> Gate exit 0 -> Layer 4 Seal`, measured via **Blueprint Closed-Loop Verified Delivery Rate** and **Cross-Session Takeover Success Rate** (full protocol in [METRICS.md](./METRICS.md)).
 
-### Three Kinds of Software Truth & Conflict Resolution
+## Advanced Install, Multi-Repo, and Compatibility Reference
 
-Real engineering projects have three distinct layers of truth that can diverge:
-
-- **Normative Intent (Layer 1)**: What the product is supposed to do in plain business language.
-- **Engineering Contracts (Layer 3)**: Deterministic schemas, state machines, and observable 5-column `AC-xx` acceptance rules.
-- **Runtime Reality (Code & Tests)**: How the live codebase actually executes today (`runtime_verified` vs. `static_code_read_only`).
-
-Whenever **Runtime Reality** and **Blueprint descriptions** conflict—or a new request leaves business semantics underspecified—neither silently wins and agents never invent rules: conflicts surface as bounded **Ruling Cards** (`docware-audit` or `blocked_by_spec_gap`), the human decides, and either `docware-fold` updates normative truth or `docware-plan` -> `docware-exec` fixes the code regression.
-
-### In-Place Folding With Supersession Traceability
-
-`docware-fold` updates the affected Blueprint layers coherently as one complete knowledge change and verifies structural consistency before handoff, keeping active specs clean while preserving auditability:
-
-- **No silent overwrites**: Existing Layer 1 rules change only from an explicit user request, confirmed Ruling Card, or verified defect ruling.
-- **Clean active truth + explicit supersession trail**: Layer 1 is rewritten in place (zero `"deprecated"` or `"changed from"` residue), while any replaced or reversed rule is logged in **Layer 2 (`00-rejected-alternatives.md`)** with date, rationale, and ruling source, plus a summary line in **Layer 4 (`Recent 5 Blueprint Folds`)** backed by Git history.
-
-## Using the Four Skills: Routing & Write Authority
-
-### 1. Lifecycle Routing Lanes
-
-Agents route by task scenario rather than running all four skills mechanically:
-
-| Scenario | Routing Path | Purpose |
-| :--- | :--- | :--- |
-| **Unfamiliar / Legacy Takeover** | `docware-audit` -> `docware-fold` | Reconcile live code vs. scattered docs read-only (grading runtime vs. static evidence), resolve `<= 5` Ruling Cards per round, initialize Blueprint (passing `--require-smoke-gate` for `MIG-00` when runnable tests are missing) |
-| **Feature or Contract Evolution** | (`docware-fold` if Layer 1 changes) -> `docware-plan` -> `docware-exec` -> `docware-fold` | Confirm business edge cases, lock Layer 3 contracts & `AC-xx` before coding, implement & run gates, then seal verified evidence |
-| **Defect or Description Drift** | (`docware-audit` if contested) -> `docware-fold` -> `docware-plan` -> `docware-exec` -> `docware-fold` | Determine whether spec or code is wrong first, then align contracts, code, and verification evidence |
-
-### 2. Three Change Tiers (Five-Condition Lightweight Gate)
-
-Trivial fixes should not require an 11-field `MIG-xx` card, yet a loose shortcut would let agents smuggle behavioral changes past contract planning. Docware enforces five strict conditions on the fast lane:
-
-- **Lightweight Tier** (skip new `MIG-xx` card; implement & run existing gates directly): Permitted **only when ALL five hold**:
-  1. Zero Layer 1 business rule, actor permission, or canonical glossary change;
-  2. Zero Layer 3 API route, request/response field, state transition, or `AC-xx` change;
-  3. **Zero change to observable runtime behavior covered by existing `AC-xx` boundaries** (no silent edits to default auth branches, error semantics, cache TTL, or background scheduling);
-  4. Single repository only (zero cross-repository consumer impact);
-  5. Matches zero `guardrails.one_way_door_patterns` across added, modified, renamed, or deleted files (`ACMRD`)—defaulting to 7 patterns (`migrations/`, `alembic/`, `prisma/migrations`, `DROP TABLE`, `ALTER TABLE`, `auth/`, `security/`) and extensible per project (for example `openapi.json`).
-- **Standard Tier**: Lock Layer 3 contracts and 5-column `AC-xx` rows in `docware-plan` -> implement and verify in `docware-exec` -> seal with command evidence in `docware-fold`.
-- **High-Risk Tier**: Full `MIG-xx` card + **Contract-First Waves** (Wave 1 Producer exports and verifies its contract before Wave 2 Consumer starts) and/or **per-card path-scoped One-Way Door approval** (`approved_by_human(@owner, YYYY-MM-DD, scope: <paths>)`, anchored to at least one literal directory or file segment) in Layer 4 before coding.
-
-### 3. Write-Authority Matrix, Handoff Exit Rule & Circuit-Reset Protocol
-
-| Blueprint Target | Authorized Writer(s) | Governance Rule |
-| :--- | :--- | :--- |
-| **Layer 1 (`End-State Spec`)** | **`docware-fold` only** | Pure business truth; `Audit`, `Plan`, and `Exec` are strictly read-only |
-| **Layer 2 (`Decision Ledger`)** | **`docware-fold` only** | Rejected options, superseded rules, and experiential red lines |
-| **Layer 3 (`Contract Baseline`)** | `docware-fold` / `docware-plan` | `docware-fold` handles cross-layer business shifts; `docware-plan` locks technical schemas & 5-column `AC-xx` rows within approved Layer 1 rules |
-| **Layer 4 (`Build Snapshot`)** | `docware-plan` / `docware-exec` / `docware-fold` | `Plan` defines card dependencies and execution order for the host agent; `Exec` persists gate attempt logs; **`Fold` performs final `AC-xx` evidence sealing** |
-| **Layer 99 (`Historical Archive`)** | **`docware-fold` only** | Read-only vault for retired legacy documents and pre-upgrade script backups |
-
-- **Handoff Exit Invariant**: Whoever mutates the Blueprint (`docware-fold` or `docware-plan`) must leave `check_blueprint_health.py` exiting `0` before handoff; `docware-exec` refuses to start while Blueprint health fails.
-- **Halting & Circuit-Reset Rules**:
-  - **`blocked_by_env`**: Missing external prerequisites (DB daemon, credentials, network service, toolchain binary) halt immediately at attempt 0 without burning repair retries.
-  - **`circuit_broken`**: Deterministic gate failures persist every attempt (`command`, `exit_code`, `failure_summary`) on the Layer 4 card and halt after repair attempt 2 on the same gate.
-  - **`circuit_reset`**: Attempt logs are never deleted to reset counters; resuming a `circuit_broken` card requires appending a `circuit_reset` entry recording `original_failing_gate`, `prior_root_cause`, `new_strategy`, and `reset_approved_by` + timestamp.
-
-## Measuring Effectiveness: Lean Six-Link Traceability & Dual Metrics
-
-Docware achieves full six-link traceability without forcing humans or agents to maintain six separate ID prefixes—combining two Blueprint IDs (`**AC-xx**` + `MIG-xx`) with native Git and test anchors:
-
-`Requirement/Ruling Origin (Layer 2/4 log)` $\rightarrow$ `Confirmed Business Rule (Layer 1)` $\rightarrow$ `Contract & 5-Column AC-xx (Layer 3)` $\rightarrow$ `Code Change (MIG-xx + Git SHA)` $\rightarrow$ `Gate Execution (command + exit 0)` $\rightarrow$ `Verified AC-xx Seal (Layer 4)`
-
-1. **Blueprint Closed-Loop Verified Delivery Rate**:
-   $$\text{Closed-Loop Verified Delivery Rate} = \frac{\text{Accepted changes with complete 6-link Blueprint traceability}}{\text{All accepted behavior- or contract-changing deliveries}}$$
-2. **Cross-Session Takeover Success Rate** *(Co-Primary Knowledge Metric)*: Share of brand-new coding agent sessions that accurately resume, modify, and verify software from repository descriptions alone without prior chat transcripts.
-
-Supporting diagnostic indicators: **Description Coverage**, **First-Pass Agent Acceptance Rate**, and **Description Drift Rate**. See [METRICS.md](./METRICS.md) for the formal statistical protocol (multi-AC card weighting, rollback deduction, and blind Cross-Session Takeover benchmark rules).
-
-## Optional Engineering Guardrails (Host-Managed)
-
-### 1. Solo Mode (Default), Team Mode & Tracker Independence
-
-- **`solo` mode (`"collaboration_mode": "solo"`, default)**: The active coding agent session claims ready `unassigned` cards directly and runs `Plan -> Exec -> Fold` in one continuous loop.
-- **Team mode (opt-in)**: Docware defines per-card ownership boundaries and receipt format only. The user and host coding agent use the host platform's native worker, worktree, and task tools; Docware does not spawn or schedule workers.
-- **Tracker Independence**: Layers 1–3 remain portable Markdown documents and can link to Jira, Linear, or other trackers when useful. No database, cross-repository index service, or external orchestrator is required or planned as part of Docware.
-
-### 2. Four Verification Categories & `L1-L3` Guardrail Boundaries
-
-Docware separates four verification responsibilities rather than claiming one static script proves everything:
-
-| Verification Category | Mechanism | What It Verifies |
-| :--- | :--- | :--- |
-| **Structural Integrity** | `check_blueprint_health.py` (Python deterministic validator) | File completeness, forbidden terms, Layer 1 patch/code leaks, line caps, deep `AC-xx` table integrity (`[AC_DUPLICATE]`, `[AC_INCOMPLETE]`, `[AC_PARITY]`, `[AC_UNVERIFIED_SEAL]`), shadow specs (`[ROGUE_SPEC_FILE]`), and concrete path-scoped One-Way Doors across `ACMRD` (`[ONE_WAY_DOOR_BLOCKED]`, `[ONE_WAY_DOOR_INVALID_SCOPE]`) |
-| **Contract Consistency** | Producer schema export + consumer typecheck | Wire-level parity between backend routes/schemas and frontend/client consumers |
-| **Knowledge Quality** | `docware-audit` / `docware-plan` + human Ruling Cards | Whether business edge cases are complete and `AC-xx` scenarios meaningfully cover domain rules |
-| **Runtime Conformance** | Repository unit, integration & E2E test suites | Whether executing software actually satisfies the locked contracts and `AC-xx` outcomes |
-
-| Guardrail Level | Carrier | Honest Capability & Boundary |
-| :--- | :--- | :--- |
-| **L1** | `AGENTS.md` + 14 Native Agent Bridges | Non-destructive startup routing across direct `AGENTS.md` readers, `@./AGENTS.md` imports (`CLAUDE.md`, `GEMINI.md`), shared blocks (`.github/copilot-instructions.md` without invalid `@../AGENTS.md`, `.trae/rules/project_rules.md`), and dedicated `alwaysApply` / `always_on` IDE rules. Protected by transactional rollback and `.agents/.docware-install.json` hand-edit detection (`--force` to override). Soft prompt guidance. |
-| **L2** | `check_blueprint_health.py` + Git `pre-commit` Hook (`install_gates.py`) | **Fail-closed** (`PASS` exit `0`, `VIOLATION` exit `1`, `CHECK_ERROR` exit `2` on invalid Git ranges or missing checker). Blocks detectable violations across `ACMRD` (including `git rm` deletions, cross-card hijacking, and `*` / `**/*` / `**/**` global scope wildcards). Enforces **Local Approval Declarations** (`approved_by_human(@owner, YYYY-MM-DD, scope: <paths>)`) for solo/low-friction dev; can be bypassed locally with `--no-verify` and does not authenticate approver identity. |
-| **L3** | `.github/workflows/docware-blueprint-gate.yml` + Branch Protection | **Fail-closed** on PR `base..head`, multi-commit `event.before..sha` pushes, zero-delta branch pushes (`ZERO_DELTA=1`), and initial full-tree scans (for `standalone` repos, checks out the Blueprint via `vars.DOCWARE_BLUEPRINT_REPO` and exits `2` `[MISSING_BLUEPRINT_CHECKER]` if absent). Pair with GitHub Required Reviews and `CODEOWNERS` for **Platform Identity Approval** bound to exact commit SHAs. |
-
-## Installation, Packaging & Compatibility Reference
-
-### Installer & Release Package Verification
+### 1. Cross-Platform Installers & Release Verification
 
 ```bash
-# Global install (auto-detects installed agents in ~/) or targeted global install
+# Global install (auto-detects local agents in ~/, or target specific international / -a cn agents)
 ./install.sh
-./install.sh -a agy,claude,codex,orca,cursor,copilot
+./install.sh -a agy,claude,codex,cursor,copilot,kiro
 ./install.sh -a cn
 
-# Project install: skills + L1 multi-entrypoint bridges + L2/L3 Git & CI gates
-./install.sh -p /path/to/your/project -a agy,claude,codex,cursor,copilot --install-gates
+# One-step project install (positional path, auto en/zh detection, --init scaffolds Blueprint, --install-gates wires Git/CI)
+./install.sh /path/to/your/repo --init --install-gates
 
-# Catalog, dry-run preview, skip L1 bridges (--no-agents-md), or lossless uninstall
+# Inspection, dry-run preview, and clean uninstall
 ./install.sh --list
-./install.sh -p /path/to/your/project -a agy,claude,codex --dry-run
-./install.sh -p /path/to/your/project -a agy,claude,codex --no-agents-md
-./install.sh -p /path/to/your/project -a agy,claude,codex,cursor,copilot --uninstall
+./install.sh /path/to/your/repo --dry-run
+./install.sh /path/to/your/repo --uninstall
 
-# Build gitignored dist/ ZIP packages + SHA-256 manifest, and verify byte-for-byte source parity
-python3 scripts/package_zips.py
-python3 scripts/package_zips.py --verify
+# Build gitignored dist/ ZIP bundles and verify byte-for-byte SHA-256 source parity
+python3 scripts/package_zips.py && python3 scripts/package_zips.py --verify
 ```
 
 Windows PowerShell & Ecosystem Installers:
 
 ```powershell
-.\install.ps1 -Agent "agy,claude,codex,trae-cn,codebuddy,qoder"
-.\install.ps1 -Project "C:\workspace\my-app" -Agent "agy,claude,codex,cursor,copilot" -InstallGates
+.\install.ps1
+.\install.ps1 "C:\workspace\my-app" -Init -InstallGates
 ```
 
 ```bash
-npx skills add <your-org>/docware
-agy plugin install https://github.com/<your-org>/docware.git
+npx skills add Digital-Teammates/docware
+agy plugin install https://github.com/Digital-Teammates/docware.git
 ```
 
-### Multi-Repository (`standalone`) Blueprint Initialization & Safe Script Upgrade
+### 2. Multi-Repository (`standalone`) Topology & Safe Script Upgrades
 
 ```bash
+# Initialize a dedicated sibling Blueprint repository governing multiple code repositories
 python3 skills/docware-fold/scripts/init_blueprint.py \
   --root ../MyProduct-Blueprint \
   --topology standalone \
@@ -328,43 +238,32 @@ python3 skills/docware-fold/scripts/init_blueprint.py \
   --write-thin-pointers \
   --install-gates
 
-# Upgrade unmodified bundled scripts and checker_min_version without touching Layer 1-4 docs
-# (locally customized scripts are protected via .docware-scripts.json; pass --force to back up to Layer 99 first)
+# Upgrade all 5 bundled scripts without touching Layer 1-4 docs (--force backs up modified scripts to Layer 99 first)
 python3 skills/docware-fold/scripts/init_blueprint.py \
   --root ../MyProduct-Blueprint \
   --upgrade-scripts \
   --install-gates
 ```
 
-### Install-Path Compatibility: 29 Targets (Not 29 End-to-End Certifications)
+### 3. Registered Install-Path Adapters (28 Named Hosts + 1 Universal Standard)
 
-The 29 targets mean **28 named host-specific install adapters plus one universal .agents/skills/ convention**. They describe where the installer places skills; they do not certify that every host/version discovers, loads, invokes, and completes an end-to-end workflow with them.
+The 29 targets represent **28 host directory adapters plus the universal `.agents/skills/` standard** (directory placement compatibility, not a claim of 29 end-to-end host certifications):
 
-| Evidence class | Verification scope | Public v1.5.0 claim |
-| :--- | :--- | :--- |
-| **End-to-end host validation** | A named host and version discovers installed skills and completes a clean-context workflow with retained run evidence | No 29-host end-to-end certification is claimed. Add a host only with dated, reproducible evidence. |
-| **Install-path adapter compatibility** | The installer maps bundles to the host's documented directory convention | 28 named adapters plus one universal directory convention, listed below. |
-
-#### Registered install-path adapters (28 named + 1 universal)
-
-| Group | Registered Targets |
+| Group | Registered Target IDs |
 | :--- | :--- |
 | **International & General (17)** | Antigravity (`agy`), Claude Code (`claude`), OpenAI Codex (`codex`), Gemini CLI (`gemini`), Orca (`orca`), Cursor (`cursor`), OpenCode (`opencode`), Windsurf (`windsurf`), GitHub Copilot (`copilot`), Cline (`cline`), Roo Code (`roo`), Kilo Code (`kilo`), Continue (`continue`), Goose (`goose`), Kiro (`kiro`), OpenHands (`openhands`), Trae Global (`trae`) |
 | **China Market (`-a cn`, 11)** | Trae CN (`trae-cn`), Tencent CodeBuddy (`codebuddy`), Tencent WorkBuddy (`workbuddy`), Alibaba Qoder (`qoder`), Tongyi Lingma (`lingma`), Qwen Code (`qwen`), Kimi CLI (`kimi`), iFlow (`iflow`), Huawei CodeArts (`codearts`), DeepSeek Harness (`dsh`), Baidu Comate (`comate`) |
 | **Universal Standard (1)** | `.agents/skills/` (`universal`) |
 
-### Verification Suite & Architecture Decisions
+### 4. Test Suite & Architecture Decision Records
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
 - [GLOSSARY.md](./GLOSSARY.md) — Knowledge model, lean 6-link traceability, 5-condition tiering, and `L1-L3` vocabulary.
-- [METRICS.md](./METRICS.md) — Formal statistical & blind Cross-Session Takeover benchmark protocol.
-- [ADR-0001](./docs/adr/0001-four-role-orthogonal-skills-without-orchestrator-lockin.md) — Four role-orthogonal lifecycle skills without orchestrator lock-in.
-- [ADR-0002](./docs/adr/0002-manifest-driven-dual-topology-and-mandatory-smoke-gate.md) — Manifest-driven `standalone` / `embedded` topologies and conditional `MIG-00` smoke gate.
-- [ADR-0003](./docs/adr/0003-project-agents-md-entrypoint-and-native-bridges.md) — `L1` Guardrail: Multi-entrypoint `AGENTS.md` and native agent rule bridges.
-- [ADR-0004](./docs/adr/0004-physical-git-and-ci-blueprint-gates.md) — `L2 & L3` Guardrails: Per-card scoped One-Way Doors across `ACMRD`, deep `AC-xx` checks, and multi-commit CI gates.
+- [METRICS.md](./METRICS.md) — Statistical definitions and blind Cross-Session Takeover benchmark protocol.
+- [ADR-0001](./docs/adr/0001-four-role-orthogonal-skills-without-orchestrator-lockin.md) · [ADR-0002](./docs/adr/0002-manifest-driven-dual-topology-and-mandatory-smoke-gate.md) · [ADR-0003](./docs/adr/0003-project-agents-md-entrypoint-and-native-bridges.md) · [ADR-0004](./docs/adr/0004-physical-git-and-ci-blueprint-gates.md)
 
 ## License
 

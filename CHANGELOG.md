@@ -2,6 +2,20 @@
 
 All notable changes to Docware are documented here.
 
+## [v1.1.0] - 2026-12-16
+
+### Added
+
+- **Universal Cross-Agent Memory Takeover (`manage_memory.py`)**: Repository-root `MEMORY.md` (`<= 8192` bytes) acts as the single shared hot memory across all AI coding agents, automatically rotating >20 handoff entries or >8 KB overflow into `docs/memory/CHANGELOG-YYYY-MM.md` and syncing write-through thin pointers into local host-agent private memory silos (`sync-host`).
+- **Three-Tier Staged Task Specifications (`docs/specs/`)**: Iterative feature specs (`docs/specs/INDEX.md` + `SPEC-YYYYMMDD-<slug>.md` across `draft -> in_progress -> verified -> folded`) decouple day-to-day multi-turn design work from Living Blueprint folding and commit-receipt overhead.
+- **Zero-Flag Unified `docware` CLI (`docware_cli.py`, `./docware`, `~/.local/bin/docware`)**: One-line commands for onboarding (`docware init [--lite] [--gates]`), hot-memory inspection (`docware`), write-through notes/logs (`docware focus`, `docware note`, `docware log`), staged-spec lifecycle (`docware spec`, `docware spec done`, `docware spec fold`), unified validation (`docware check`), and auto-discovered Git commit receipts (`docware receipt`).
+- **One-Command Onboarding & Expanded 17-Target L1 Bridges**: Positional project path support (`./install.sh /path/to/repo --init`, `.\install.ps1 "C:\path\to\repo" -Init`), automatic `zh`/`en` repository language detection, decoupled global CLI runtime under `~/.agents/.docware-runtime/`, and dedicated L1 rule bridges for Kiro (`.kiro/steering/docware.md`) and Tencent WorkBuddy (`.workbuddy-ai/rules/docware.md`).
+
+### Changed
+
+- `check_blueprint_health.py` now validates root `MEMORY.md` (`[MEMORY_SIZE_LIMIT]`) and `docs/specs/INDEX.md` registration parity (`[MISSING_SPECS_INDEX]`, `[UNINDEXED_SPEC_FILE]`), while exempting `MEMORY.md`, `docs/memory/`, `docs/specs/`, `.kiro/`, and `.workbuddy-ai/` from commit-receipt friction and shadow-spec false positives.
+- Streamlined bilingual `README.md` and `README.zh-CN.md` into concise 270-line mirrors unified around the three-tier workflow and zero-flag `docware` CLI.
+
 ## [1.5.0] - 2026-12-13
 
 ### Added
